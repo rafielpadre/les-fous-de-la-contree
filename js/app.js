@@ -17,8 +17,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 26;   // doit correspondre à 'fdc-v26' dans sw.js
-const APP_VERSION = `${APP_BUILD} — objectif modifiable`;
+const APP_BUILD = 27;   // doit correspondre à 'fdc-v27' dans sw.js
+const APP_VERSION = `${APP_BUILD} — suppression de joueur`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
@@ -978,6 +978,8 @@ function profileActions(p, opts) {
   }
   if (opts.game) return '';   // fiche d'une partie : on reste léger (Modifier/Relier sont dans la carrière)
   let html = `<button ${btn} data-act="edit-player" data-id="${p.id}">Modifier</button>`;
+  // Joueur sans aucune partie dans ce groupe : suppression directe
+  if (!playerHasGames(p.id)) html += ` <button class="btn danger" style="margin-top:10px;min-height:38px;padding:8px 14px" data-act="delete-player" data-id="${p.id}">Supprimer</button>`;
   const linked = linkedProfiles(p.personId);
   if (store.listGroups().length > 1) {
     html += ` <button ${btn} data-act="link-open" data-id="${p.id}">${linked.length > 1 ? 'Liens' : 'Relier à un autre groupe'}</button>`;
@@ -2107,10 +2109,14 @@ function startGame(teams, rules, title = '', colors = DEFAULT_TEAM_COLORS) {
 }
 
 // ---------- Profil joueur (création / modification)
+/** Le joueur a-t-il au moins une partie (contrée ou tarot) dans le groupe affiché ? */
+function playerHasGames(pid) {
+  const d = D();
+  return d.games.some((g) => g.teams.flat().includes(pid)) || d.tgames.some((g) => g.players.includes(pid));
+}
 function playerSheet() {
   const dr = ui.sheet.draft;
-  const d = D();
-  const used = dr.id && (d.games.some((g) => g.teams.flat().includes(dr.id)) || d.tgames.some((g) => g.players.includes(dr.id)));
+  const used = dr.id && playerHasGames(dr.id);
   return `${sheetHead(dr.id ? 'Modifier le profil' : 'Nouveau joueur')}
   <div class="sheet-body">
     <div class="row" style="margin-top:6px">
@@ -3197,11 +3203,20 @@ async function handle(act, el, id) {
       return toast(dr.id ? 'Profil mis à jour' : `${name} a rejoint le groupe`);
     }
     case 'delete-player': {
-      if (!(await ask({ title: 'Supprimer ce joueur ?', ok: 'Supprimer', danger: true }))) return;
-      store.remove(sh.draft.id);
+      const pid = id || sh?.draft?.id;
+      const p = pid && store.get(pid);
+      if (!p) return;
+      if (playerHasGames(pid)) return toast(`${p.name} a déjà joué dans ce groupe : impossible de le supprimer`);
+      const elsewhere = linkedProfiles(p.personId).length > 1;
+      if (!(await ask({
+        title: `Supprimer ${p.name} ?`,
+        message: `Aucune partie de ce groupe ne le concerne : rien d'autre ne change.${elsewhere ? ' Ses profils dans vos autres groupes sont conservés.' : ''}`,
+        ok: 'Supprimer', danger: true,
+      }))) return;
+      store.remove(pid);
       closeSheet();
       go('#/players');
-      return toast('Joueur supprimé');
+      return toast(`${p.name} a été supprimé du groupe`);
     }
     default:
       return handleTarot(act, el, id);
