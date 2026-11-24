@@ -17,7 +17,7 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 27;   // doit correspondre à 'fdc-v27' dans sw.js
+const APP_BUILD = 28;   // doit correspondre à 'fdc-v28' dans sw.js
 const APP_VERSION = `${APP_BUILD} — suppression de joueur`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
@@ -978,8 +978,8 @@ function profileActions(p, opts) {
   }
   if (opts.game) return '';   // fiche d'une partie : on reste léger (Modifier/Relier sont dans la carrière)
   let html = `<button ${btn} data-act="edit-player" data-id="${p.id}">Modifier</button>`;
-  // Joueur sans aucune partie dans ce groupe : suppression directe
-  if (!playerHasGames(p.id)) html += ` <button class="btn danger" style="margin-top:10px;min-height:38px;padding:8px 14px" data-act="delete-player" data-id="${p.id}">Supprimer</button>`;
+  // Supprimer : si une partie l'en empêche, l'app dit laquelle
+  html += ` <button class="btn danger" style="margin-top:10px;min-height:38px;padding:8px 14px" data-act="delete-player" data-id="${p.id}">Supprimer</button>`;
   const linked = linkedProfiles(p.personId);
   if (store.listGroups().length > 1) {
     html += ` <button ${btn} data-act="link-open" data-id="${p.id}">${linked.length > 1 ? 'Liens' : 'Relier à un autre groupe'}</button>`;
@@ -2109,14 +2109,22 @@ function startGame(teams, rules, title = '', colors = DEFAULT_TEAM_COLORS) {
 }
 
 // ---------- Profil joueur (création / modification)
-/** Le joueur a-t-il au moins une partie (contrée ou tarot) dans le groupe affiché ? */
-function playerHasGames(pid) {
+/** Parties du groupe affiché où figure le joueur (contrée et tarot, finies ou non) : [{ game, tarot, hands }] */
+function playerGamesHere(pid) {
   const d = D();
-  return d.games.some((g) => g.teams.flat().includes(pid)) || d.tgames.some((g) => g.players.includes(pid));
+  const nb = (g) => (d.byGame.get(g.id) || []).length;
+  return [
+    ...d.games.filter((g) => g.teams.flat().includes(pid)).map((g) => ({ game: g, tarot: false, hands: nb(g) })),
+    ...d.tgames.filter((g) => g.players.includes(pid)).map((g) => ({ game: g, tarot: true, hands: nb(g) })),
+  ].sort((a, b) => (b.game.startedAt ?? 0) - (a.game.startedAt ?? 0));
+}
+/** Le joueur a-t-il au moins une partie avec des donnes dans le groupe affiché ? (les parties vides ne comptent pas) */
+function playerHasGames(pid) {
+  return playerGamesHere(pid).some((x) => x.hands > 0);
 }
 function playerSheet() {
   const dr = ui.sheet.draft;
-  const used = dr.id && playerHasGames(dr.id);
+
   return `${sheetHead(dr.id ? 'Modifier le profil' : 'Nouveau joueur')}
   <div class="sheet-body">
     <div class="row" style="margin-top:6px">
@@ -2129,9 +2137,7 @@ function playerSheet() {
     </div>
     <div class="field"><label for="pname">Prénom ou surnom</label>
       <input class="input" id="pname" data-draft="name" maxlength="30" value="${esc(dr.name || '')}" autocomplete="off"></div>
-    ${dr.id ? (used
-      ? '<p class="small muted" style="margin-top:18px">Ce joueur a déjà joué des parties : il ne peut pas être supprimé (ses statistiques en dépendent).</p>'
-      : '<button class="btn danger block" style="margin-top:22px" data-act="delete-player">Supprimer ce joueur</button>') : ''}
+    ${dr.id ? '<button class="btn danger block" style="margin-top:22px" data-act="delete-player">Supprimer ce joueur</button>' : ''}
   </div>
   <div class="sheet-foot"><button class="btn gold block" data-act="save-player" ${(dr.name || '').trim() ? '' : 'disabled'} id="save-player">Enregistrer</button></div>`;
 }
@@ -3206,13 +3212,29 @@ async function handle(act, el, id) {
       const pid = id || sh?.draft?.id;
       const p = pid && store.get(pid);
       if (!p) return;
-      if (playerHasGames(pid)) return toast(`${p.name} a déjà joué dans ce groupe : impossible de le supprimer`);
+      const mine = playerGamesHere(pid);
+      const real = mine.filter((x) => x.hands > 0);
+      const what = (x) => `${x.tarot ? 'tarot' : 'contrée'} du ${date(x.game.startedAt)}${x.game.title ? ` « ${x.game.title} »` : ''}, ${x.hands} donne${x.hands > 1 ? 's' : ''}${(x.tarot ? !x.game.finishedAt : x.game.winner == null) ? ', pas terminée' : ''}`;
+      if (real.length) {
+        // Il a joué ici : on explique quelle partie bloque, et on propose de l'ouvrir
+        const open = await ask({
+          title: `Impossible de supprimer ${p.name}`,
+          message: `${p.name} figure dans ${real.length > 1 ? `${real.length} parties` : 'une partie'} de ce groupe : ${real.map(what).join(' ; ')}. `
+            + `Les scores et les statistiques en dépendent. Si ${real.length > 1 ? 'ces parties sont' : 'cette partie est'} en trop, supprimez-l${real.length > 1 ? 'es' : 'a'} d'abord (« Supprimer la partie », en bas de son écran), puis revenez ici.`,
+          ok: real.length > 1 ? 'Voir la plus récente' : 'Voir la partie',
+        });
+        if (open) { closeSheet(); go(`#/game/${real[0].game.id}`); }
+        return;
+      }
       const elsewhere = linkedProfiles(p.personId).length > 1;
       if (!(await ask({
         title: `Supprimer ${p.name} ?`,
-        message: `Aucune partie de ce groupe ne le concerne : rien d'autre ne change.${elsewhere ? ' Ses profils dans vos autres groupes sont conservés.' : ''}`,
+        message: `${p.name} n'a joué aucune donne dans ce groupe.`
+          + (mine.length ? ` ${mine.length > 1 ? `Les ${mine.length} parties vides` : 'La partie vide'} (sans aucune donne) où il figure ${mine.length > 1 ? 'seront supprimées' : 'sera supprimée'} avec lui.` : ' Rien d\'autre ne change.')
+          + (elsewhere ? ' Ses profils dans vos autres groupes sont conservés.' : ''),
         ok: 'Supprimer', danger: true,
       }))) return;
+      for (const x of mine) store.remove(x.game.id);
       store.remove(pid);
       closeSheet();
       go('#/players');
