@@ -908,3 +908,7 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
 .th-panel summary::-webkit-details-marker { display: none; }
 .th-panel summary::after { content: '+'; font-size: 22px; line-height: 1; color: var(--brand); }
 .th-panel[open] summary::after { content: '–'; }
+
+/* Objectif de la partie, touchable sous la barre de progression */
+.legend .legend-target { font: inherit; color: inherit; padding: 6px 0; margin: -6px 0; text-decoration: underline dotted; text-underline-offset: 3px; }
+.legend .legend-target span { opacity: .7; }

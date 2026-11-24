@@ -34,7 +34,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 - Barème de la Fédération Française de Belote : donne contrée ou surcontrée, le camp qui a raison prend tout, (160 + annonce) × 2 ou × 4.
 - Prise à deux : quand le partenaire avait aussi annoncé, la prise compte pour les deux.
 - **Couleurs d'équipe au choix** à chaque partie (bleu, rouge, vert, orange, violet, rose, jaune, turquoise, noir) ; le nom de l'équipe suit sa couleur.
-- Score à atteindre réglable, fin de partie automatique, revanche en un geste, titre de partie (« Finale de Noël »).
+- Score à atteindre réglable, **modifiable en cours de partie**, fin de partie automatique ou **quand vous voulez** (l'équipe en tête gagne), revanche en un geste, titre de partie (« Finale de Noël »).
 
 ### Compter les points du tarot
 

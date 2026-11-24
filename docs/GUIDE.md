@@ -16,6 +16,8 @@ Retour à la [présentation](../README.md) · [Installation](INSTALLATION.md)
   Le résultat s'affiche avant d'enregistrer.
 - Touchez une donne pour la **corriger** ou la **supprimer**. Juste après l'enregistrement, le bouton **Annuler** l'efface.
 - La partie se termine automatiquement quand une équipe atteint le score. Si les deux le dépassent sur la même donne, la plus haute gagne. En cas d'égalité parfaite, on continue.
+- **Changer l'objectif en cours de partie** : touchez « Objectif 2000 ✎ » sous la barre de progression, ou « Changer » dans le cadre **Fin de partie** en bas de l'écran de la partie. L'aperçu dit ce qui va se passer avant d'appliquer. Exemple : à 840 – 620, passer de 2000 à 1000 laisse la partie continuer (il manque 160 points aux premiers) ; passer à 800 la termine tout de suite, victoire de l'équipe à 840. Sur une partie finie, un objectif plus haut la relance.
+- **Terminer la partie maintenant** (cadre Fin de partie) : l'équipe en tête gagne, et la partie compte dans les statistiques comme une partie finie. En cas d'égalité, il faut jouer une donne de plus. « Reprendre la partie » annule l'arrêt.
 - Pendant une partie, le bloc **Joueurs** affiche au choix les stats de la partie ou celles de la carrière.
 - Les autres téléphones voient les scores se mettre à jour toutes les 4 secondes pendant une partie.
 - **Titre de partie** (facultatif) : à la création d'une partie, ou plus tard avec « Donner un titre / Renommer » en bas de l'écran de la partie. Il s'affiche en haut de la partie, dans les listes, les profils et les exports.

@@ -17,8 +17,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 25;   // doit correspondre à 'fdc-v25' dans sw.js
-const APP_VERSION = `${APP_BUILD} — réglages et thèmes`;
+const APP_BUILD = 26;   // doit correspondre à 'fdc-v26' dans sw.js
+const APP_VERSION = `${APP_BUILD} — objectif modifiable`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
@@ -744,7 +744,7 @@ function gamePage(id) {
     <div class="track" aria-label="Progression vers ${target}">
       <div class="bar"><span class="b0" style="width:${Math.min(100, (100 * e.totals[0]) / target)}%"></span></div>
       <div class="bar"><span class="b1" style="width:${Math.min(100, (100 * e.totals[1]) / target)}%"></span></div>
-      <div class="legend"><span>Objectif ${target}</span><span>${e.hands.length} donne${e.hands.length > 1 ? 's' : ''}</span></div>
+      <div class="legend"><button class="link legend-target" data-act="target-open" data-id="${g.id}" aria-label="Changer l'objectif de la partie">${g.rules.stoppedEarly && e.winner !== null ? `Arrêtée avant l'objectif (${target})` : `Objectif ${target}`} <span aria-hidden="true">✎</span></button><span>${e.hands.length} donne${e.hands.length > 1 ? 's' : ''}</span></div>
     </div>`;
 
   if (e.winner !== null) {
@@ -789,6 +789,8 @@ function gamePage(id) {
     body += [...e.rows].reverse().map((row, k) => handRow(row, e.rows.length - k, g.teams)).join('');
     body += '</ul>';
   }
+
+  body += endOfGamePanel(g, e);
 
   body += `<div style="margin-top:22px" class="row wrap">
       <span class="small muted" style="flex:1">Commencée le ${dateTime(g.startedAt)}</span>
@@ -1284,7 +1286,7 @@ function gameLiveChart(e, tarot) {
     for (let k = 0; k <= thisHands.length; k++) {
       const hs = [...otherHands, ...thisHands.slice(0, k)];
       // La partie n'est terminée qu'au dernier point (sinon victoires et places bougeraient trop tôt)
-      const gs = games.map((x) => (x.id === g.id && k < thisHands.length ? { ...x, finishedAt: null, winner: null } : x));
+      const gs = games.map((x) => (x.id === g.id && k < thisHands.length ? { ...x, finishedAt: null, winner: null, rules: { ...x.rules, stoppedEarly: false } } : x));
       snaps.push(tarot ? computeTarotStats(players, gs, hs) : computeStats(players, gs, hs));
     }
     series = pids.map((pid, k) => ({
@@ -1383,7 +1385,7 @@ function playerGameChart(pid, g, ctx, tarot) {
   const hands = rows.map((r) => r.hand);
   const values = [];
   for (let k = 0; k <= hands.length; k++) {
-    const gg = k < hands.length ? { ...g, finishedAt: null, winner: null } : g;
+    const gg = k < hands.length ? { ...g, finishedAt: null, winner: null, rules: { ...g.rules, stoppedEarly: false } } : g;
     const S = tarot ? computeTarotStats(player, [gg], hands.slice(0, k)) : computeStats(player, [gg], hands.slice(0, k));
     values.push(S.get(pid)?.[stat.key] ?? null);
   }
@@ -1655,9 +1657,9 @@ function renderSheet(opening = false) {
   const { kind } = ui.sheet;
   const html = kind === 'hand' ? handSheet() : kind === 'newGame' ? newGameSheet() : kind === 'player' ? playerSheet()
     : kind === 'thand' ? tarotHandSheet() : kind === 'tnewGame' ? tarotNewGameSheet()
-    : kind === 'link' ? linkSheet() : kind === 'groups' ? groupsSheet() : kind === 'import' ? importSheet() : '';
+    : kind === 'link' ? linkSheet() : kind === 'groups' ? groupsSheet() : kind === 'import' ? importSheet() : kind === 'target' ? targetSheet() : '';
   // Saisie d'une donne / nouvelle partie : couleurs des équipes de la partie
-  const tv = kind === 'hand' ? teamVars(ui.sheet.game) : kind === 'newGame' ? teamVars(ui.sheet.draft) : '';
+  const tv = kind === 'hand' || kind === 'target' ? teamVars(ui.sheet.game) : kind === 'newGame' ? teamVars(ui.sheet.draft) : '';
   sheetRoot.innerHTML = `<div class="scrim ${opening ? 'in' : ''}" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" style="${tv}">${html}</div></div>`;
   document.body.style.overflow = 'hidden';
   const body = sheetRoot.querySelector('.sheet-body');
@@ -1835,6 +1837,55 @@ function savePassedHand() {
   const id = store.put('hand', { gameId: game.id, idx, passed: true, createdAt: Date.now() });
   closeSheet();
   afterHandChange(game.id, 'Donne passée', id);
+}
+
+// ---------- Objectif et fin de partie (contrée)
+/** Cadre « Fin de partie » : objectif modifiable, arrêt avant l'objectif, reprise. */
+function endOfGamePanel(g, e) {
+  const target = g.rules.target;
+  const stopped = g.rules.stoppedEarly && e.winner !== null;
+  const lead = e.totals[0] === e.totals[1] ? -1 : e.totals[0] > e.totals[1] ? 0 : 1;
+  let line;
+  if (stopped) line = `Partie arrêtée avant l'objectif : victoire des ${teamName(g, e.winner)}, en tête au moment de l'arrêt.`;
+  else if (e.winner !== null) line = `Les ${teamName(g, e.winner)} ont atteint ${target}. Un objectif plus haut relance la partie.`;
+  else if (lead === -1) line = `Il manque ${target - e.totals[0]} points à chaque équipe.`;
+  else line = `Il manque ${target - e.totals[lead]} points aux ${teamName(g, lead)}.`;
+  return `<h2>Fin de partie</h2>
+    <div class="panel end-panel">
+      <div class="row" style="align-items:center;gap:12px">
+        <div style="flex:1;min-width:0"><b>Objectif : ${target} points</b><br><span class="small muted">${line}</span></div>
+        <button class="btn light" style="flex:none" data-act="target-open" data-id="${g.id}">Changer</button>
+      </div>
+      ${e.winner === null && e.rows.length ? `<button class="btn light block" style="margin-top:12px" data-act="stop-game" data-id="${g.id}">Terminer la partie maintenant</button>` : ''}
+      ${stopped ? `<button class="btn light block" style="margin-top:12px" data-act="resume-game" data-id="${g.id}">Reprendre la partie</button>` : ''}
+    </div>`;
+}
+
+/** Ce qui se passerait avec un autre objectif (aperçu de la feuille « Objectif »). */
+function targetPreview(g, totals, target) {
+  if (!(target >= 100)) return 'Choisissez un objectif d\'au moins 100 points.';
+  const lead = totals[0] === totals[1] ? -1 : totals[0] > totals[1] ? 0 : 1;
+  if (Math.max(...totals) >= target) {
+    if (lead === -1) return `Les deux équipes ont ${totals[0]} : égalité, la partie continue jusqu'à ce qu'une équipe passe devant.`;
+    return `<b>La partie se termine</b> : victoire des ${teamName(g, lead)}, ${totals[lead]} à ${totals[1 - lead]}.`;
+  }
+  if (lead === -1) return `La partie continue : il manque ${target - totals[0]} points à chaque équipe.`;
+  return `La partie continue : il manque ${target - totals[lead]} points aux ${teamName(g, lead)} (${totals[0]} – ${totals[1]}).`;
+}
+const TARGET_CHOICES = [500, 1000, 1500, 2000, 2500, 3000];
+function targetSheet() {
+  const { draft: dr, game: g, totals } = ui.sheet;
+  const custom = !TARGET_CHOICES.includes(dr.target);
+  return `${sheetHead('Objectif de la partie')}
+    <div class="sheet-body">
+      <p class="small muted" style="margin-top:0">Score actuel : ${teamName(g, 0)} ${totals[0]} · ${teamName(g, 1)} ${totals[1]}. Objectif actuel : ${g.rules.target}.</p>
+      <div class="field"><label>Nouvel objectif</label>
+        <div class="pick">${TARGET_CHOICES.map((v) => `<button class="choice" data-act="set" data-k="target" data-v="${v}" aria-pressed="${dr.target === v}">${v}</button>`).join('')}</div>
+        <input class="input" style="margin-top:8px" inputmode="numeric" data-draft="target" placeholder="Autre score" value="${custom && dr.target ? dr.target : ''}">
+      </div>
+      <div class="preview" id="target-preview" style="margin-top:12px">${targetPreview(g, totals, dr.target)}</div>
+    </div>
+    <div class="sheet-foot"><button class="btn gold block" data-act="target-save" ${dr.target >= 100 && dr.target !== g.rules.target ? '' : 'disabled'}>Appliquer</button></div>`;
 }
 
 /** Met à jour la fin de partie après ajout/modification/suppression d'une donne. */
@@ -2895,9 +2946,44 @@ async function handle(act, el, id) {
       const rules = { ...D().rules, target: dr.target, allowSA: dr.allowSA, allowTA: dr.allowTA };
       return startGame([[dr.slots[0], dr.slots[1]], [dr.slots[2], dr.slots[3]]], rules, dr.title || '', teamKeys(dr));
     }
+    case 'target-open': {
+      const e = D().evaluated.find((x) => x.game.id === id);
+      if (!e) return;
+      return openSheet('target', { target: e.game.rules.target }, { game: e.game, totals: [...e.totals] });
+    }
+    case 'target-save': {
+      const g = store.get(sh.game.id);
+      const t = sh.draft.target;
+      if (!g || !(t >= 100)) return;
+      closeSheet();
+      // Un nouvel objectif annule un éventuel arrêt avant l'objectif
+      store.patch(g.id, { rules: { ...g.rules, target: t, stoppedEarly: false } });
+      return afterHandChange(g.id, `Objectif : ${t} points`);
+    }
+    case 'stop-game': {
+      const e = D().evaluated.find((x) => x.game.id === id);
+      if (!e) return;
+      const g = e.game;
+      const [a, b] = e.totals;
+      if (a === b) return toast(`Égalité ${a} partout : jouez encore une donne pour désigner un gagnant`);
+      const w = a > b ? 0 : 1;
+      if (!(await ask({
+        title: 'Terminer la partie maintenant ?',
+        message: `Les ${teamName(g, w)} mènent ${e.totals[w]} à ${e.totals[1 - w]} : ils gagnent la partie, qui comptera dans les statistiques comme une partie finie. Vous pourrez la reprendre ensuite.`,
+        ok: 'Terminer',
+      }))) return;
+      store.patch(id, { rules: { ...store.get(id).rules, stoppedEarly: true } });
+      return afterHandChange(id, 'Partie terminée');
+    }
+    case 'resume-game': {
+      const g = store.get(id);
+      if (!g) return;
+      store.patch(id, { rules: { ...g.rules, stoppedEarly: false } });
+      return afterHandChange(id, 'Partie reprise');
+    }
     case 'rematch': {
       const g = store.get(id);
-      return startGame(g.teams.map((t) => [...t]), { contreAll: D().rules.contreAll, ...g.rules }, '', teamKeys(g));
+      return startGame(g.teams.map((t) => [...t]), { ...g.rules, stoppedEarly: false }, '', teamKeys(g));
     }
     case 'delete-game': {
       if (!(await ask({ title: 'Supprimer cette partie ?', message: 'Toutes ses donnes seront effacées et les statistiques recalculées.', ok: 'Supprimer', danger: true }))) return;
@@ -3169,6 +3255,16 @@ document.addEventListener('input', (ev) => {
   }
   if (k === 'target') {
     const n = parseInt(el.value.replace(/\D/g, ''), 10);
+    if (ui.sheet.kind === 'target') {   // feuille « Objectif » d'une partie en cours
+      if (!el.value.trim()) return;      // champ vidé : on garde le choix des boutons
+      dr.target = n || null;
+      const { game: g, totals } = ui.sheet;
+      document.getElementById('target-preview').innerHTML = targetPreview(g, totals, dr.target);
+      const ok = sheetRoot.querySelector('[data-act="target-save"]');
+      if (ok) ok.disabled = !(dr.target >= 100 && dr.target !== g.rules.target);
+      sheetRoot.querySelectorAll('[data-k="target"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === dr.target)));
+      return;
+    }
     if (n) dr.target = n;
     const btn = sheetRoot.querySelector('[data-act="start-game"]');
     if (btn) btn.disabled = !(dr.slots.every(Boolean) && dr.target >= 100);

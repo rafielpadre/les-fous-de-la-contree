@@ -43,6 +43,8 @@ export const DEFAULT_RULES = Object.freeze({
   // Donne contrée : toujours la règle FFB, le gagnant prend tout : m × (160 + A + belote).
   // (L'ancienne règle, où seule l'annonce était multipliée, a été retirée.)
   contreAll: true,
+  // Partie arrêtée à la main avant l'objectif : l'équipe en tête gagne (propre à une partie).
+  stoppedEarly: false,
   beloteLostOnFail: true,     // l'attaque chutée perd sa belote
   capotUnannounced250: true,  // capot non annoncé : 250 points de cartes au lieu de 160
   allowSA: true,              // sans atout autorisé
@@ -171,6 +173,10 @@ export function gameTotals(hands, teams, rules = DEFAULT_RULES) {
   // Fin : une équipe atteint la cible ; si les deux la dépassent, la plus haute gagne.
   // Égalité parfaite au-dessus de la cible : on continue à jouer.
   if (Math.max(...totals) >= r.target && totals[0] !== totals[1]) {
+    winner = totals[0] > totals[1] ? 0 : 1;
+  }
+  // Partie arrêtée avant l'objectif (« Terminer la partie maintenant ») : l'équipe en tête gagne.
+  if (winner === null && r.stoppedEarly && totals[0] !== totals[1]) {
     winner = totals[0] > totals[1] ? 0 : 1;
   }
   return { totals, rows, winner };

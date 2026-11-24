@@ -139,3 +139,16 @@ test('contré, règle officielle (tout au gagnant)', () => {
   assert.deepEqual(r.scores, [210, 50]);
   assert.match(explain(scoreHand({ taker: 'a', bid: 100, suit: 'H', coincheBy: 'c', attackPoints: 110 }, T, R)), /Contré réussi .* 520/);
 });
+
+test('partie arrêtée avant l\'objectif : l\'équipe en tête gagne, égalité = pas de gagnant', () => {
+  const hs = [H({ bid: 100, attackPoints: 110 })];           // attaque 210, défense 50
+  assert.equal(gameTotals(hs, T, { target: 2000 }).winner, null);
+  assert.equal(gameTotals(hs, T, { target: 2000, stoppedEarly: true }).winner, 0);
+  // objectif abaissé sous le score de l'équipe en tête : la partie se termine
+  assert.equal(gameTotals(hs, T, { target: 200 }).winner, 0);
+  // égalité : même arrêtée, pas de gagnant
+  const tie = [H({ bid: 80, attackPoints: 81 }), H({ taker: 'c', bid: 80, attackPoints: 81 })];
+  const r = gameTotals(tie, T, { target: 2000, stoppedEarly: true });
+  assert.equal(r.totals[0], r.totals[1]);
+  assert.equal(r.winner, null);
+});
