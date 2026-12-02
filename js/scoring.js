@@ -25,7 +25,7 @@
 //
 //  Mode « points annonce » (rules.scoring = 'annonce') : on ne compte que l'annonce.
 //    Réussi : S_att = m·A + b_a               S_def = 0
-//    Chuté  : S_att = 0                       S_def = m·A
+//    Chuté  : S_att = 0                       S_def = m·160
 //  La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (p + b_a ≥ A)
 //  et s'ajoute à son score si le contrat est réussi ; celle de la défense ne compte pas.
 //  Un capot non annoncé ne rapporte que l'annonce.
@@ -132,10 +132,11 @@ export function scoreHand(hand, teams, rules = DEFAULT_RULES) {
 
   const all = m > 1;   // contré ou surcontré : le gagnant prend tout
 
-  // Mode « points annonce » : seule l'annonce compte (× m si contré), la défense ne marque rien quand le contrat passe.
+  // Mode « points annonce » : l'attaque qui réussit marque son annonce (× m si contré), la défense 0 ;
+  // si le contrat chute, la défense marque 160 (× m si contré) et l'attaque 0.
   if (r.scoring === 'annonce') {
     scores[attack] = made ? m * A + b_a : 0;
-    scores[defense] = made ? 0 : m * A;
+    scores[defense] = made ? 0 : m * 160;
     return {
       scores,
       made,
@@ -214,7 +215,7 @@ export function explain(res) {
       const capotNote = res.detail.capot && !res.detail.announcedCapot ? ' (capot non annoncé : seulement l\'annonce)' : '';
       return `${word ? `${word} réussi` : 'Réussi'} — attaque : ${att}${b_a || m > 1 ? ` = ${res.scores[res.attack]}` : ''}${capotNote} ; défense : 0`;
     }
-    return `${word ? `${word} chuté` : 'Chuté'} — défense : ${mTxt}${m > 1 ? ` = ${res.scores[1 - res.attack]}` : ''} ; attaque : 0`;
+    return `${word ? `${word} chuté` : 'Chuté'} — défense : ${m > 1 ? `${m}×160 = ${res.scores[1 - res.attack]}` : '160'} ; attaque : 0`;
   }
   if (all) {
     const word = m === 4 ? 'Surcontré' : 'Contré';
