@@ -17,8 +17,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 28;   // doit correspondre à 'fdc-v28' dans sw.js
-const APP_VERSION = `${APP_BUILD} — suppression de joueur`;
+const APP_BUILD = 29;   // doit correspondre à 'fdc-v29' dans sw.js
+const APP_VERSION = `${APP_BUILD} — mode points annonce`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
@@ -744,7 +744,7 @@ function gamePage(id) {
     <div class="track" aria-label="Progression vers ${target}">
       <div class="bar"><span class="b0" style="width:${Math.min(100, (100 * e.totals[0]) / target)}%"></span></div>
       <div class="bar"><span class="b1" style="width:${Math.min(100, (100 * e.totals[1]) / target)}%"></span></div>
-      <div class="legend"><button class="link legend-target" data-act="target-open" data-id="${g.id}" aria-label="Changer l'objectif de la partie">${g.rules.stoppedEarly && e.winner !== null ? `Arrêtée avant l'objectif (${target})` : `Objectif ${target}`} <span aria-hidden="true">✎</span></button><span>${e.hands.length} donne${e.hands.length > 1 ? 's' : ''}</span></div>
+      <div class="legend"><button class="link legend-target" data-act="target-open" data-id="${g.id}" aria-label="Changer l'objectif de la partie">${g.rules.stoppedEarly && e.winner !== null ? `Arrêtée avant l'objectif (${target})` : `Objectif ${target}`}${g.rules.scoring === 'annonce' ? ' · points annonce' : ''} <span aria-hidden="true">✎</span></button><span>${e.hands.length} donne${e.hands.length > 1 ? 's' : ''}</span></div>
     </div>`;
 
   if (e.winner !== null) {
@@ -1553,24 +1553,39 @@ function settingsPage(tabKey) {
           <select class="input" id="rule-target" data-rule="target">
             ${[500, 1000, 1500, 2000, 2500, 3000].map((v) => `<option value="${v}" ${r.target === v ? 'selected' : ''}>${v}</option>`).join('')}
           </select></div>
+        <div class="field"><label for="rule-scoring">Façon de compter par défaut</label>
+          <select class="input" id="rule-scoring" data-rule="scoring">
+            <option value="classique" ${r.scoring !== 'annonce' ? 'selected' : ''}>Classique : annonce + points de cartes</option>
+            <option value="annonce" ${r.scoring === 'annonce' ? 'selected' : ''}>Points annonce : seulement l'annonce</option>
+          </select></div>
         <div style="margin-top:8px">
         ${tg('allowSA', 'Sans atout autorisé')}
         ${tg('allowTA', 'Tout atout autorisé')}
+        ${r.scoring === 'annonce' ? '' : `
         ${tg('rounding', 'Arrondir à la dizaine', 'Le 5 profite à l\'attaque : 85 → 90, la défense prend 160 − 90 = 70.')}
         ${tg('beloteLostOnFail', 'Belote perdue si l\'attaque chute', 'Règle officielle : décoché (la belote est imprenable).')}
-        ${tg('capotUnannounced250', 'Capot non annoncé = 250 points', 'Sinon il vaut 160 comme une donne normale.')}
+        ${tg('capotUnannounced250', 'Capot non annoncé = 250 points', 'Sinon il vaut 160 comme une donne normale.')}`}
         </div>
-        <div class="field"><label for="rule-fail">En cas de chute, la défense marque</label>
+        ${r.scoring === 'annonce' ? '' : `<div class="field"><label for="rule-fail">En cas de chute, la défense marque</label>
           <select class="input" id="rule-fail" data-rule="failBase">
             <option value="160" ${r.failBase === 160 ? 'selected' : ''}>160 + l'annonce</option>
             <option value="162" ${r.failBase === 162 ? 'selected' : ''}>162 + l'annonce</option>
             <option value="0" ${r.failBase === 0 ? 'selected' : ''}>l'annonce seule</option>
-          </select></div>
+          </select></div>`}
         <p class="small muted" style="margin:12px 0 0">Ces règles s'appliquent aux nouvelles parties. Une partie déjà commencée garde les règles de son lancement.</p>
       </div>
 
       <h2>Comment les points sont comptés</h2>
-      <div class="panel formula">
+      ${r.scoring === 'annonce' ? `<div class="panel formula">
+        <p><b>Points annonce.</b> <code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
+        <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote de l'attaque.</p>
+        <p>Le contrat est <b>réussi</b> si <code>p + b ≥ A</code> : la belote n'aide que l'attaque.</p>
+        <p>Réussi : attaque = <code>m × A + b</code>, défense = 0.</p>
+        <p>Chuté : défense = <code>m × A</code>, attaque = 0.</p>
+        <p>Un capot non annoncé ne rapporte que l'annonce. La belote de la défense ne compte pas.</p>
+        <p class="muted">Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 100 + 20 = 120, défense 0.
+        Contré et réussi : attaque 2 × 100 + 20 = 220. Contré et chuté : défense 2 × 100 = 200.</p>
+      </div>` : `<div class="panel formula">
         <p><code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
         <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote.</p>
         <p>Le contrat est <b>réussi</b> si <code>p + b(attaque) ≥ A</code>.</p>
@@ -1580,7 +1595,7 @@ function settingsPage(tabKey) {
         <p class="muted">Exemple : 100 ♥, l'attaque fait 96 avec la belote → 96 + 20 = 116 ≥ 100, réussi.
         Attaque : 100 + 100 + 20 = 220 ; défense : 60.
         Si c'était contré : attaque 2 × (160 + 100 + 20) = 560, défense 0. Contré et chuté (sans belote) : défense 2 × (160 + 100) = 520.</p>
-      </div>
+      </div>`}
 
       <h2>Règles du tarot</h2>
       <div class="panel">
@@ -1858,6 +1873,11 @@ function endOfGamePanel(g, e) {
         <div style="flex:1;min-width:0"><b>Objectif : ${target} points</b><br><span class="small muted">${line}</span></div>
         <button class="btn light" style="flex:none" data-act="target-open" data-id="${g.id}">Changer</button>
       </div>
+      <div class="row" style="align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <div style="flex:1;min-width:0"><b>Comptage : ${g.rules.scoring === 'annonce' ? 'points annonce' : 'classique'}</b><br>
+          <span class="small muted">${g.rules.scoring === 'annonce' ? 'Seulement l\'annonce, la défense marque 0.' : 'Annonce + points de cartes.'}</span></div>
+        <button class="btn light" style="flex:none" data-act="scoring-toggle" data-id="${g.id}">Changer</button>
+      </div>
       ${e.winner === null && e.rows.length ? `<button class="btn light block" style="margin-top:12px" data-act="stop-game" data-id="${g.id}">Terminer la partie maintenant</button>` : ''}
       ${stopped ? `<button class="btn light block" style="margin-top:12px" data-act="resume-game" data-id="${g.id}">Reprendre la partie</button>` : ''}
     </div>`;
@@ -2092,6 +2112,12 @@ function newGameSheet() {
       ${[1000, 1500, 2000, 3000].map((v) => `<button class="choice" data-act="set" data-k="target" data-v="${v}" aria-pressed="${dr.target === v}">${v}</button>`).join('')}
     </div>
     <input class="input" style="margin-top:8px" inputmode="numeric" data-draft="target" placeholder="Autre score" value="${[1000, 1500, 2000, 3000].includes(dr.target) ? '' : dr.target}"></div>
+    <div class="field"><span class="lab">Façon de compter</span><div class="choices c2">
+      <button class="choice" data-act="set" data-k="scoring" data-v="classique" aria-pressed="${dr.scoring !== 'annonce'}">Classique</button>
+      <button class="choice" data-act="set" data-k="scoring" data-v="annonce" aria-pressed="${dr.scoring === 'annonce'}">Points annonce</button></div>
+      <p class="small muted" style="margin:6px 0 0">${dr.scoring === 'annonce'
+        ? 'On marque seulement l\'annonce (× 2 si contré), la défense 0. La belote ne sert qu\'à l\'attaque.'
+        : 'On marque l\'annonce + les points faits ; la défense marque ses points.'}</p></div>
     <div class="field"><span class="lab">Options</span>
       <label class="toggle"><input type="checkbox" data-draft="allowSA" ${dr.allowSA ? 'checked' : ''}><span>Sans atout autorisé</span></label>
       <label class="toggle"><input type="checkbox" data-draft="allowTA" ${dr.allowTA ? 'checked' : ''}><span>Tout atout autorisé</span></label>
@@ -2910,7 +2936,7 @@ async function handle(act, el, id) {
       const r = D().rules;
       // Couleurs proposées : celles de la dernière partie de contrée du groupe
       const lastGame = [...D().games].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0];
-      return openSheet('newGame', { slots: [null, null, null, null], target: r.target, allowSA: r.allowSA, allowTA: r.allowTA, colors: [...teamKeys(lastGame)] });
+      return openSheet('newGame', { slots: [null, null, null, null], target: r.target, scoring: r.scoring === 'annonce' ? 'annonce' : 'classique', allowSA: r.allowSA, allowTA: r.allowTA, colors: [...teamKeys(lastGame)] });
     }
     case 'team-color': {
       const ti = Number(el.dataset.t);
@@ -2955,7 +2981,7 @@ async function handle(act, el, id) {
     }
     case 'start-game': {
       const dr = sh.draft;
-      const rules = { ...D().rules, target: dr.target, allowSA: dr.allowSA, allowTA: dr.allowTA };
+      const rules = { ...D().rules, target: dr.target, scoring: dr.scoring === 'annonce' ? 'annonce' : 'classique', allowSA: dr.allowSA, allowTA: dr.allowTA };
       return startGame([[dr.slots[0], dr.slots[1]], [dr.slots[2], dr.slots[3]]], rules, dr.title || '', teamKeys(dr));
     }
     case 'target-open': {
@@ -2971,6 +2997,20 @@ async function handle(act, el, id) {
       // Un nouvel objectif annule un éventuel arrêt avant l'objectif
       store.patch(g.id, { rules: { ...g.rules, target: t, stoppedEarly: false } });
       return afterHandChange(g.id, `Objectif : ${t} points`);
+    }
+    case 'scoring-toggle': {
+      const g = store.get(id);
+      if (!g) return;
+      const to = g.rules.scoring === 'annonce' ? 'classique' : 'annonce';
+      const nb = (D().byGame.get(id) || []).length;
+      if (nb && !(await ask({
+        title: to === 'annonce' ? 'Compter en points annonce ?' : 'Revenir au comptage classique ?',
+        message: `Les ${nb} donne${nb > 1 ? 's' : ''} déjà jouée${nb > 1 ? 's' : ''} de cette partie seront recalculée${nb > 1 ? 's' : ''}. `
+          + (to === 'annonce' ? 'Chaque contrat ne rapporte plus que son annonce (× 2 si contré), la défense marque 0.' : 'Chaque contrat rapporte l\'annonce + les points faits.'),
+        ok: 'Recalculer',
+      }))) return;
+      store.patch(id, { rules: { ...g.rules, scoring: to } });
+      return afterHandChange(id, to === 'annonce' ? 'Comptage : points annonce' : 'Comptage : classique');
     }
     case 'stop-game': {
       const e = D().evaluated.find((x) => x.game.id === id);
@@ -3348,10 +3388,11 @@ document.addEventListener('change', async (ev) => {
   // Règles du groupe
   if (el.dataset.rule) {
     const k = el.dataset.rule;
-    const v = el.type === 'checkbox' ? el.checked : Number(el.value);
+    const v = el.type === 'checkbox' ? el.checked : k === 'scoring' ? el.value : Number(el.value);
     const g = store.getState().group;
     const cur = store.get(g.id) || {};
     store.put('settings', { ...cur, id: undefined, rules: { ...(cur.rules || {}), [k]: v } }, g.id);
+    if (k === 'scoring') render();   // les réglages et formules affichés dépendent du mode
     return toast('Règle enregistrée');
   }
   // Photo de profil

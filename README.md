@@ -32,6 +32,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 - Saisie d'une donne en quelques touches : preneur, annonce (80 à 160, capot, générale), couleur, contre, surcontre, points faits, belote.
 - Le résultat s'affiche **avant** d'enregistrer : « Contrat réussi : Verts +210 · Orange +50 ».
 - Barème de la Fédération Française de Belote : donne contrée ou surcontrée, le camp qui a raison prend tout, (160 + annonce) × 2 ou × 4.
+- **Mode « points annonce »** au choix : on ne marque que l'annonce (× 2 si contré), la défense 0, la belote ne sert qu'à l'attaque.
 - Prise à deux : quand le partenaire avait aussi annoncé, la prise compte pour les deux.
 - **Couleurs d'équipe au choix** à chaque partie (bleu, rouge, vert, orange, violet, rose, jaune, turquoise, noir) ; le nom de l'équipe suit sa couleur.
 - Score à atteindre réglable, **modifiable en cours de partie**, fin de partie automatique ou **quand vous voulez** (l'équipe en tête gagne), revanche en un geste, titre de partie (« Finale de Noël »).

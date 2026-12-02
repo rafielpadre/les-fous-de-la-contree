@@ -72,6 +72,23 @@ Plusieurs règles sont réglables dans **Réglages → Règles** :
 
 Chaque partie garde les règles en vigueur au moment de son lancement.
 
+### Mode « points annonce »
+
+Une autre façon de compter, au choix **pour chaque partie** (« Façon de compter » à la création) ou **par défaut pour le groupe** (Réglages → Règles). On ne marque que l'annonce :
+
+| Situation | Attaque | Défense |
+|---|---|---|
+| Contrat réussi | A (+ 20 si l'attaque a la belote) | 0 |
+| Contrat chuté | 0 | A |
+| Contré (×2) ou surcontré (×4) | m × A (+ 20 de belote) si réussi | m × A si chuté |
+| Capot non annoncé | seulement A | 0 |
+
+Ici, A est l'annonce (80 à 160, capot 250, générale 500) et m vaut 2 si la donne est contrée, 4 si elle est surcontrée. La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (points faits + 20 ≥ A) et s'ajoute à son score si le contrat passe. La belote de la défense ne compte pas.
+
+Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 120, défense 0. Contré et chuté : la défense marque 200.
+
+Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé ; « Changer » bascule d'un mode à l'autre et recalcule toutes les donnes déjà jouées.
+
 ## Statistiques calculées
 
 | Statistique | Définition |

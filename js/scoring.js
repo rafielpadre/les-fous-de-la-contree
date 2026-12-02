@@ -22,6 +22,13 @@
 //    Réussi : S_att = m·(B + A + b_a)         S_def = b_d   (belote imprenable)
 //    Chuté  : S_att = b_a ou 0 (option)      S_def = m·(160 + A + b_d)
 //  avec B = 160 (250 en cas de capot). Sans contre, rien ne change.
+//
+//  Mode « points annonce » (rules.scoring = 'annonce') : on ne compte que l'annonce.
+//    Réussi : S_att = m·A + b_a               S_def = 0
+//    Chuté  : S_att = 0                       S_def = m·A
+//  La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (p + b_a ≥ A)
+//  et s'ajoute à son score si le contrat est réussi ; celle de la défense ne compte pas.
+//  Un capot non annoncé ne rapporte que l'annonce.
 // =====================================================================
 
 export const SUITS = {
@@ -37,6 +44,7 @@ export const NUMERIC_BIDS = [80, 90, 100, 110, 120, 130, 140, 150, 160];
 export const SPECIAL_BIDS = { capot: 250, generale: 500 };
 
 export const DEFAULT_RULES = Object.freeze({
+  scoring: 'classique',       // 'classique' (annonce + points de cartes) ou 'annonce' (points annonce seuls)
   target: 2000,               // score à atteindre (modifiable à chaque partie)
   rounding: true,             // arrondi à la dizaine, 5 pour l'attaque
   failBase: 160,              // chute : la défense marque failBase + m·A
@@ -124,6 +132,18 @@ export function scoreHand(hand, teams, rules = DEFAULT_RULES) {
 
   const all = m > 1;   // contré ou surcontré : le gagnant prend tout
 
+  // Mode « points annonce » : seule l'annonce compte (× m si contré), la défense ne marque rien quand le contrat passe.
+  if (r.scoring === 'annonce') {
+    scores[attack] = made ? m * A + b_a : 0;
+    scores[defense] = made ? 0 : m * A;
+    return {
+      scores,
+      made,
+      attack,
+      detail: { A, m, p, b_a, b_d, pAtt: 0, pDef: 0, capot, announcedCapot, failBase: 0, all, annonce: true },
+    };
+  }
+
   if (made && all) {
     pAtt = capot && (announcedCapot || r.capotUnannounced250) ? 250 : 160;   // B
     pDef = 0;
@@ -187,6 +207,15 @@ export function explain(res) {
   if (res.detail.passed) return 'Donne passée : aucun point.';
   const { A, m, pAtt, b_a, pDef, b_d, all } = res.detail;
   const mTxt = m > 1 ? `${m}×${A}` : `${A}`;
+  if (res.detail.annonce) {
+    const word = m === 4 ? 'Surcontré' : m === 2 ? 'Contré' : '';
+    if (res.made) {
+      const att = [mTxt, b_a && `${b_a} belote`].filter(Boolean).join(' + ');
+      const capotNote = res.detail.capot && !res.detail.announcedCapot ? ' (capot non annoncé : seulement l\'annonce)' : '';
+      return `${word ? `${word} réussi` : 'Réussi'} — attaque : ${att}${b_a || m > 1 ? ` = ${res.scores[res.attack]}` : ''}${capotNote} ; défense : 0`;
+    }
+    return `${word ? `${word} chuté` : 'Chuté'} — défense : ${mTxt}${m > 1 ? ` = ${res.scores[1 - res.attack]}` : ''} ; attaque : 0`;
+  }
   if (all) {
     const word = m === 4 ? 'Surcontré' : 'Contré';
     if (res.made) {
