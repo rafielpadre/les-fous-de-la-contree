@@ -17,7 +17,7 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 30;   // doit correspondre à 'fdc-v30' dans sw.js
+const APP_BUILD = 31;   // doit correspondre à 'fdc-v31' dans sw.js
 const APP_VERSION = `${APP_BUILD} — mode points annonce`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
@@ -1581,10 +1581,10 @@ function settingsPage(tabKey) {
         <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote de l'attaque.</p>
         <p>Le contrat est <b>réussi</b> si <code>p + b ≥ A</code> : la belote n'aide que l'attaque.</p>
         <p>Réussi : attaque = <code>m × A + b</code>, défense = 0.</p>
-        <p>Chuté : défense = <code>m × 160</code>, attaque = 0.</p>
+        <p>Chuté : défense = <code>160</code>, ou <code>m × A</code> si elle avait contré ; attaque = 0.</p>
         <p>Un capot non annoncé ne rapporte que l'annonce. La belote de la défense ne compte pas.</p>
         <p class="muted">Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 100 + 20 = 120, défense 0.
-        Chuté : défense 160. Contré et réussi : attaque 2 × 100 + 20 = 220. Contré et chuté : défense 2 × 160 = 320.</p>
+        Chuté : défense 160. Contré et réussi : attaque 2 × 100 + 20 = 220. Contré et chuté : défense 2 × 100 = 200.</p>
       </div>` : `<div class="panel formula">
         <p><code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
         <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote.</p>
@@ -1875,7 +1875,7 @@ function endOfGamePanel(g, e) {
       </div>
       <div class="row" style="align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
         <div style="flex:1;min-width:0"><b>Comptage : ${g.rules.scoring === 'annonce' ? 'points annonce' : 'classique'}</b><br>
-          <span class="small muted">${g.rules.scoring === 'annonce' ? 'Réussi : l\'annonce. Chuté : 160 pour la défense.' : 'Annonce + points de cartes.'}</span></div>
+          <span class="small muted">${g.rules.scoring === 'annonce' ? 'Réussi : l\'annonce. Chuté : 160 pour la défense, 2 × l\'annonce si contré.' : 'Annonce + points de cartes.'}</span></div>
         <button class="btn light" style="flex:none" data-act="scoring-toggle" data-id="${g.id}">Changer</button>
       </div>
       ${e.winner === null && e.rows.length ? `<button class="btn light block" style="margin-top:12px" data-act="stop-game" data-id="${g.id}">Terminer la partie maintenant</button>` : ''}
@@ -2116,7 +2116,7 @@ function newGameSheet() {
       <button class="choice" data-act="set" data-k="scoring" data-v="classique" aria-pressed="${dr.scoring !== 'annonce'}">Classique</button>
       <button class="choice" data-act="set" data-k="scoring" data-v="annonce" aria-pressed="${dr.scoring === 'annonce'}">Points annonce</button></div>
       <p class="small muted" style="margin:6px 0 0">${dr.scoring === 'annonce'
-        ? 'Réussi : l\'attaque marque son annonce (× 2 si contré), la défense 0. Chuté : la défense marque 160 (× 2 si contré). La belote ne sert qu\'à l\'attaque.'
+        ? 'Réussi : l\'attaque marque son annonce (× 2 si contré), la défense 0. Chuté : la défense marque 160, ou 2 × l\'annonce si elle avait contré. La belote ne sert qu\'à l\'attaque.'
         : 'On marque l\'annonce + les points faits ; la défense marque ses points.'}</p></div>
     <div class="field"><span class="lab">Options</span>
       <label class="toggle"><input type="checkbox" data-draft="allowSA" ${dr.allowSA ? 'checked' : ''}><span>Sans atout autorisé</span></label>
@@ -3006,7 +3006,7 @@ async function handle(act, el, id) {
       if (nb && !(await ask({
         title: to === 'annonce' ? 'Compter en points annonce ?' : 'Revenir au comptage classique ?',
         message: `Les ${nb} donne${nb > 1 ? 's' : ''} déjà jouée${nb > 1 ? 's' : ''} de cette partie seront recalculée${nb > 1 ? 's' : ''}. `
-          + (to === 'annonce' ? 'Un contrat réussi ne rapporte que son annonce (× 2 si contré), la défense 0 ; une chute rapporte 160 à la défense.' : 'Chaque contrat rapporte l\'annonce + les points faits.'),
+          + (to === 'annonce' ? 'Un contrat réussi ne rapporte que son annonce (× 2 si contré), la défense 0 ; une chute rapporte 160 à la défense (2 × l\'annonce si elle avait contré).' : 'Chaque contrat rapporte l\'annonce + les points faits.'),
         ok: 'Recalculer',
       }))) return;
       store.patch(id, { rules: { ...g.rules, scoring: to } });
