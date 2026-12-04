@@ -78,14 +78,14 @@ Une autre façon de compter, au choix **pour chaque partie** (« Façon de compt
 
 | Situation | Attaque | Défense |
 |---|---|---|
-| Contrat réussi | A (+ 20 si l'attaque a la belote) | 0 |
+| Contrat réussi | A | 0 |
 | Contrat chuté | 0 | 160 |
-| Contré (×2) ou surcontré (×4) | m × A (+ 20 de belote) si réussi | m × A si chuté (contre gagnant) |
+| Contré (×2) ou surcontré (×4) | m × A si réussi | m × A si chuté (contre gagnant) |
 | Capot non annoncé | seulement A | 0 |
 
-Ici, A est l'annonce (80 à 160, capot 250, générale 500) et m vaut 2 si la donne est contrée, 4 si elle est surcontrée. La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (points faits + 20 ≥ A) et s'ajoute à son score si le contrat passe. La belote de la défense ne compte pas.
+Ici, A est l'annonce (80 à 160, capot 250, générale 500) et m vaut 2 si la donne est contrée, 4 si elle est surcontrée. La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (points faits + 20 ≥ A), mais ne s'ajoute pas au score. La belote de la défense ne compte pas.
 
-Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 120, défense 0. Si elle chute : la défense marque 160 ; contré et chuté : 2 × 100 = 200.
+Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 100, défense 0. Si elle chute : la défense marque 160 ; contré et chuté : 2 × 100 = 200.
 
 Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé ; « Changer » bascule d'un mode à l'autre et recalcule toutes les donnes déjà jouées.
 
@@ -96,7 +96,9 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 | Parties, victoires, % victoires / défaites | Parties terminées seulement |
 | Prises, réussies, % réussite / chute | Contrats auxquels le joueur a participé : ses prises **solo** (il est le seul de son équipe à avoir annoncé) et les prises **partagées** (son partenaire avait aussi annoncé ; elles comptent pour les deux). Parties en cours comprises |
 | Prises solo / partagées | Les mêmes chiffres séparés selon le type de prise. Dans la saisie, la case « … avait aussi annoncé » rend la prise partagée |
-| Points moyens par contrat réussi | Moyenne des points marqués par l'équipe sur les contrats réussis auxquels le joueur a participé |
+| Points faits moyens (contrats réussis) | Moyenne des **points faits** par l'attaque (cartes + sa belote, capot = 162) sur les contrats réussis auxquels le joueur a participé. Ne dépend pas de la façon de compter |
+| Avance sur l'annonce (réussis) | Moyenne de « points faits − annonce » sur les contrats réussis. Exemple : 100 annoncé, 130 faits → +30. Une grosse avance (20 et plus) veut dire qu'on **sous-estime** son jeu |
+| Points manquants (chutés) | Moyenne de « annonce − points faits » sur les contrats chutés. Exemple : 120 annoncé, 100 faits → 20 manquants. Capot et générale annoncés sont exclus de ces deux écarts |
 | Annonce moyenne | Moyenne des annonces de 80 à 160 faites comme preneur (dernière annonce de l'équipe ; capot et générale exclus) |
 | Contre réussi | Le joueur a contré et le contrat adverse a chuté |
 | Surcontre réussi | Le joueur a surcontré et son contrat est passé |
@@ -104,6 +106,8 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 | Capots | Capots réalisés comme preneur ; entre parenthèses, capots annoncés |
 | Meilleur partenaire / adversaire redouté | Meilleur et pire taux de victoire, à partir de 2 parties ensemble |
 | Évolution | % de victoires et % de prises réussies cumulés après chaque partie |
+
+**Comparer les façons de compter** : dès qu'une partie a été jouée en points annonce, les écrans Joueurs, profils et Graphes affichent un filtre **Tous · Classique · Pts annonce**. Les stats ne portent alors que sur les parties de la façon de compter choisie, pour voir si un joueur s'en sort mieux dans l'une ou l'autre. Le choix est mémorisé sur le téléphone.
 
 Exports CSV (ouvrables dans Excel) : **Réglages → App → Exporter**.
 

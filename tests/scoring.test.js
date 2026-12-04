@@ -169,8 +169,9 @@ test('mode points annonce : on ne marque que l\'annonce', () => {
   assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 70, coincheBy: 'c' }), T, R).scores, [0, 200]);   // contre gagnant : 2 × l'annonce
   assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 70, coincheBy: 'c', surcoincheBy: 'b' }), T, R).scores, [0, 400]);
   assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 110, coincheBy: 'c', surcoincheBy: 'b' }), T, R).scores, [400, 0]);
-  // belote de l'attaque : aide à faire le contrat (85 + 20 ≥ 100) et s'ajoute au score
-  assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 85, beloteBy: 'a' }), T, R).scores, [120, 0]);
+  // belote de l'attaque : aide à faire le contrat (85 + 20 ≥ 100) mais ne s'ajoute pas au score
+  assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 85, beloteBy: 'a' }), T, R).scores, [100, 0]);
+  assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 85, beloteBy: 'a', coincheBy: 'c' }), T, R).scores, [200, 0]);
   // belote de la défense : ne compte pas
   assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 110, beloteBy: 'c' }), T, R).scores, [100, 0]);
   assert.deepEqual(scoreHand(H({ bid: 100, attackPoints: 90, beloteBy: 'c' }), T, R).scores, [0, 160]);

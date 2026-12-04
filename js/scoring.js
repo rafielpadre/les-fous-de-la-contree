@@ -24,10 +24,10 @@
 //  avec B = 160 (250 en cas de capot). Sans contre, rien ne change.
 //
 //  Mode « points annonce » (rules.scoring = 'annonce') : on ne compte que l'annonce.
-//    Réussi : S_att = m·A + b_a               S_def = 0
+//    Réussi : S_att = m·A                     S_def = 0
 //    Chuté  : S_att = 0                       S_def = 160 sans contre, m·A si contré
-//  La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (p + b_a ≥ A)
-//  et s'ajoute à son score si le contrat est réussi ; celle de la défense ne compte pas.
+//  La belote ne sert qu'à l'attaque : elle l'aide à faire son contrat (p + b_a ≥ A),
+//  mais ne s'ajoute pas au score ; celle de la défense ne compte pas.
 //  Un capot non annoncé ne rapporte que l'annonce.
 // =====================================================================
 
@@ -135,7 +135,7 @@ export function scoreHand(hand, teams, rules = DEFAULT_RULES) {
   // Mode « points annonce » : l'attaque qui réussit marque son annonce (× m si contré), la défense 0 ;
   // si le contrat chute, la défense marque 160 ; si elle avait contré, m × l'annonce. L'attaque marque 0.
   if (r.scoring === 'annonce') {
-    scores[attack] = made ? m * A + b_a : 0;
+    scores[attack] = made ? m * A : 0;   // la belote aide à réussir mais ne rapporte rien
     scores[defense] = made ? 0 : m > 1 ? m * A : 160;
     return {
       scores,
@@ -211,9 +211,9 @@ export function explain(res) {
   if (res.detail.annonce) {
     const word = m === 4 ? 'Surcontré' : m === 2 ? 'Contré' : '';
     if (res.made) {
-      const att = [mTxt, b_a && `${b_a} belote`].filter(Boolean).join(' + ');
+      const att = mTxt;
       const capotNote = res.detail.capot && !res.detail.announcedCapot ? ' (capot non annoncé : seulement l\'annonce)' : '';
-      return `${word ? `${word} réussi` : 'Réussi'} — attaque : ${att}${b_a || m > 1 ? ` = ${res.scores[res.attack]}` : ''}${capotNote} ; défense : 0`;
+      return `${word ? `${word} réussi` : 'Réussi'} — attaque : ${att}${m > 1 ? ` = ${res.scores[res.attack]}` : ''}${b_a ? ' (belote comptée pour réussir)' : ''}${capotNote} ; défense : 0`;
     }
     return `${word ? `${word} chuté` : 'Chuté'} — défense : ${m > 1 ? `${mTxt} = ${res.scores[1 - res.attack]}` : '160'} ; attaque : 0`;
   }

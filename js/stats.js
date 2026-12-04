@@ -16,6 +16,18 @@ export function contractors(h, teams) {
 }
 
 const pct = (num, den) => (den > 0 ? (100 * num) / den : null);
+
+/**
+ * Points faits par l'attaque sur une donne jouée (cartes + sa belote, capot = 162),
+ * indépendants de la façon de compter, et écart à l'annonce.
+ * L'écart n'a de sens que pour les annonces chiffrées (80 à 160), pas pour capot / générale annoncés.
+ */
+export function handPoints(row) {
+  const d = row.detail;
+  const done = d.p + d.b_a;
+  const scorable = !d.announcedCapot && d.A <= 160;
+  return { done, gap: scorable ? done - d.A : null };
+}
 const mean = (arr) => (arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null);
 
 /** Regroupe les donnes par partie, triées dans l'ordre de jeu. */
@@ -53,12 +65,13 @@ function emptyStats(id) {
     surcoinches: 0, surcoinchesWon: 0, surcoinchePct: null,
     belotes: 0,
     defenses: 0, defensesWon: 0, defensePct: null,
+    avgMargin: null, avgMiss: null,
     favSuit: null, suitCounts: {},
     streak: 0, bestStreak: 0,
     partners: {}, opponents: {},
     bestPartner: null, nemesis: null,
     timeline: [],      // [{t, winPct, takePct}] après chaque partie terminée
-    _made: [], _bids: [],
+    _made: [], _bids: [], _margin: [], _miss: [],
   };
 }
 
@@ -94,11 +107,16 @@ export function computeStats(players, games, hands, { minGamesForDuo = 2 } = {})
         tk.takes++;
         if (h.shared) { tk.sharedTakes++; if (row.made) tk.sharedMade++; }
         else { tk.soloTakes++; if (row.made) tk.soloMade++; }
+        const hp = handPoints(row);
         if (row.made) {
           tk.takesMade++;
-          tk._made.push(row.scores[att]);
+          tk._made.push(hp.done);                          // points faits (pas les points marqués)
+          if (hp.gap !== null) tk._margin.push(hp.gap);    // avance sur l'annonce
           if (h.capot) tk.capots++;
-        } else tk.takesFailed++;
+        } else {
+          tk.takesFailed++;
+          if (hp.gap !== null) tk._miss.push(-hp.gap);     // points qui ont manqué
+        }
       }
       // Annonce, couleur et capot annoncé : c'est la dernière annonce, celle du preneur
       if (get(h.taker)) {
@@ -167,6 +185,8 @@ export function computeStats(players, games, hands, { minGamesForDuo = 2 } = {})
     s.sharedPct = pct(s.sharedMade, s.sharedTakes);
     s.avgPointsMade = mean(s._made);
     s.avgBid = mean(s._bids);
+    s.avgMargin = mean(s._margin);
+    s.avgMiss = mean(s._miss);
     s.coinchePct = pct(s.coinchesWon, s.coinches);
     s.surcoinchePct = pct(s.surcoinchesWon, s.surcoinches);
     s.defensePct = pct(s.defensesWon, s.defenses);
@@ -174,7 +194,7 @@ export function computeStats(players, games, hands, { minGamesForDuo = 2 } = {})
     s.favSuit = suits.length ? suits[0][0] : null;
     s.bestPartner = pickDuo(s.partners, minGamesForDuo, 'max');
     s.nemesis = pickDuo(s.opponents, minGamesForDuo, 'min');
-    delete s._made; delete s._bids;
+    delete s._made; delete s._bids; delete s._margin; delete s._miss;
   }
   return S;
 }
@@ -227,7 +247,7 @@ export function gameStats(game, hands) {
       if (!t) continue;
       t.takes++;
       if (h.shared) t.shared++;
-      if (r.made) { t.made++; t.points += r.scores[r.attack]; }
+      if (r.made) { t.made++; t.points += r.detail.p + r.detail.b_a; }   // points faits
     }
     if (h.coincheBy && out[h.coincheBy]) {
       out[h.coincheBy].coinches++;
@@ -253,7 +273,9 @@ export const TIMELINE_STATS = [
   { key: 'sharedPct', label: '% de prises partagées réussies', unit: '%' },
   { key: 'coinchePct', label: '% de contres réussis', unit: '%' },
   { key: 'defensePct', label: '% de chutes infligées en défense', unit: '%' },
-  { key: 'avgPoints', label: 'Points moyens par contrat réussi', unit: 'pts' },
+  { key: 'avgPoints', label: 'Points faits moyens (contrats réussis)', unit: 'pts' },
+  { key: 'avgMargin', label: 'Avance sur l\'annonce (contrats réussis)', unit: 'pts' },
+  { key: 'avgMiss', label: 'Points manquants (contrats chutés)', unit: 'pts' },
   { key: 'avgBid', label: 'Annonce moyenne', unit: 'pts' },
   { key: 'games', label: 'Parties jouées', unit: '' },
   { key: 'wins', label: 'Parties gagnées', unit: '' },
@@ -272,7 +294,7 @@ export const TIMELINE_STATS = [
  */
 export function timeline(players, games, hands) {
   const acc = Object.fromEntries(players.map((p) => [p.id, {
-    games: 0, wins: 0, takes: 0, takesMade: 0, made: [], bids: [],
+    games: 0, wins: 0, takes: 0, takesMade: 0, made: [], bids: [], margin: [], miss: [],
     soloTakes: 0, soloMade: 0, sharedTakes: 0, sharedMade: 0,
     coinches: 0, coinchesWon: 0, defenses: 0, defensesWon: 0, belotes: 0, capots: 0, seen: false, handsDealt: 0,
   }]));
@@ -300,7 +322,9 @@ export function timeline(players, games, hands) {
         tk.takes++;
         if (h.shared) { tk.sharedTakes++; if (row.made) tk.sharedMade++; }
         else { tk.soloTakes++; if (row.made) tk.soloMade++; }
-        if (row.made) { tk.takesMade++; tk.made.push(row.scores[row.attack]); if (h.capot) tk.capots++; }
+        const hp = handPoints(row);
+        if (row.made) { tk.takesMade++; tk.made.push(hp.done); if (hp.gap !== null) tk.margin.push(hp.gap); if (h.capot) tk.capots++; }
+        else if (hp.gap !== null) tk.miss.push(-hp.gap);
       }
       if (acc[h.taker] && bidValue(h.bid) <= 160) acc[h.taker].bids.push(bidValue(h.bid));
       for (const pid of teams[1 - row.attack]) {
@@ -336,6 +360,8 @@ export function timeline(players, games, hands) {
         coinchePct: pct(a.coinchesWon, a.coinches),
         defensePct: pct(a.defensesWon, a.defenses),
         avgPoints: mean(a.made),
+        avgMargin: mean(a.margin),
+        avgMiss: mean(a.miss),
         avgBid: mean(a.bids),
       });
     }

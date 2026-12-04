@@ -32,7 +32,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 - Saisie d'une donne en quelques touches : preneur, annonce (80 à 160, capot, générale), couleur, contre, surcontre, points faits, belote.
 - Le résultat s'affiche **avant** d'enregistrer : « Contrat réussi : Verts +210 · Orange +50 ».
 - Barème de la Fédération Française de Belote : donne contrée ou surcontrée, le camp qui a raison prend tout, (160 + annonce) × 2 ou × 4.
-- **Mode « points annonce »** au choix : un contrat réussi ne rapporte que son annonce (× 2 si contré) et la défense 0 ; une chute rapporte 160 à la défense (2 × l'annonce si elle avait contré) ; la belote ne sert qu'à l'attaque.
+- **Mode « points annonce »** au choix : un contrat réussi ne rapporte que son annonce (× 2 si contré) et la défense 0 ; une chute rapporte 160 à la défense (2 × l'annonce si elle avait contré) ; la belote aide l'attaque à réussir sans rapporter de points. Les stats peuvent être filtrées par façon de compter.
 - Prise à deux : quand le partenaire avait aussi annoncé, la prise compte pour les deux.
 - **Couleurs d'équipe au choix** à chaque partie (bleu, rouge, vert, orange, violet, rose, jaune, turquoise, noir) ; le nom de l'équipe suit sa couleur.
 - Score à atteindre réglable, **modifiable en cours de partie**, fin de partie automatique ou **quand vous voulez** (l'équipe en tête gagne), revanche en un geste, titre de partie (« Finale de Noël »).
@@ -44,7 +44,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 
 ### Suivre les statistiques
 
-- **Profil de chaque joueur** avec sa photo : victoires, prises réussies, points moyens par contrat, annonce moyenne, contres réussis, chutes infligées en défense, belotes, capots, meilleur partenaire et adversaire redouté. Au tarot : niveau de ses prises (Petite, Garde…), place moyenne, podiums, petits au bout…
+- **Profil de chaque joueur** avec sa photo : victoires, prises réussies, points faits moyens, avance sur l'annonce (sous-estime-t-on son jeu ?), annonce moyenne, contres réussis, chutes infligées en défense, belotes, capots, meilleur partenaire et adversaire redouté. Au tarot : niveau de ses prises (Petite, Garde…), place moyenne, podiums, petits au bout…
 - **Stats d'une partie** : touchez un joueur pendant la partie pour voir sa fiche détaillée sur cette partie seulement, ou basculez sur sa carrière.
 - **Graphes** : choisissez une statistique et les joueurs à comparer, et suivez leur évolution partie après partie. Pendant une partie, une courbe par joueur se met à jour à chaque donne.
 - **Export CSV** des statistiques et de toutes les donnes, pour Excel.

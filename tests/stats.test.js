@@ -27,17 +27,23 @@ test('stats individuelles', () => {
   assert.equal(a.winPct, 50);
   assert.equal(a.takes, 1);
   assert.equal(a.takesMade, 1);
-  assert.equal(a.avgPointsMade, 200);
+  assert.equal(a.avgPointsMade, 104);            // points faits, pas les points marqués
+  assert.equal(a.avgMargin, 4);                  // 104 − 100
+  assert.equal(a.avgMiss, null);
   assert.equal(a.coinches, 1);
   assert.equal(a.coinchesWon, 1);
   const b = S.get('b');
   assert.equal(b.wins, 2);
   assert.equal(b.belotes, 1);
-  assert.equal(b.avgPointsMade, 170);
+  assert.equal(b.avgPointsMade, 90);             // 70 + 20 de belote
+  assert.equal(b.avgMargin, 10);                 // 90 − 80
   assert.equal(b.streak, 2);
   const d = S.get('d');
   assert.equal(d.capots, 1);
   assert.equal(d.capotsAnnounced, 1);
+  assert.equal(d.avgPointsMade, 162);
+  assert.equal(d.avgMargin, null);               // capot annoncé : pas d'écart chiffré
+  assert.equal(S.get('c').avgMiss, 40);          // 120 annoncé, 80 faits
   assert.equal(d.avgBid, null);           // capot exclu de l'annonce moyenne
   const c = S.get('c');
   assert.equal(c.takesFailed, 1);
@@ -87,7 +93,9 @@ test('prise partagée : comptée pour les deux partenaires', () => {
   const a = S.get('a'), b = S.get('b');
   assert.deepEqual([a.takes, a.takesMade, a.soloTakes, a.soloMade, a.sharedTakes, a.sharedMade], [2, 1, 1, 0, 1, 1]);
   assert.deepEqual([b.takes, b.takesMade, b.soloTakes, b.sharedTakes], [1, 1, 0, 1]);
-  assert.equal(a.avgPointsMade, 230);
+  assert.equal(a.avgPointsMade, 118);
+  assert.equal(a.avgMargin, 8);                  // 118 − 110 (prise partagée)
+  assert.equal(a.avgMiss, 20);                   // 80 annoncé, 60 faits
   assert.equal(b.sharedPct, 100);
   assert.equal(a.soloPct, 0);
   assert.equal(S.get('c').takes, 0);
@@ -121,4 +129,16 @@ test('% de prises sur les donnes jouées (donnes passées comprises)', () => {
   assert.equal(S.get('a').takeRate, 50);          // 2 prises / 4 donnes
   assert.equal(S.get('b').takeRate, 0);
   assert.equal(gameStats(g[0], hs).a.dealt, 4);
+});
+
+test('points faits et écart identiques quelle que soit la façon de compter', () => {
+  const mk = (scoring) => [{ id: 'g', teams: [['a', 'b'], ['c', 'd']], rules: { target: 2000, scoring }, startedAt: 1 }];
+  const hs = [
+    { gameId: 'g', idx: 0, taker: 'a', bid: 100, suit: 'H', attackPoints: 85, beloteBy: 'a' },   // 105 faits, +5
+    { gameId: 'g', idx: 1, taker: 'a', bid: 120, suit: 'S', attackPoints: 90 },                  // chuté de 30
+  ];
+  for (const mode of ['classique', 'annonce']) {
+    const a = computeStats(players, mk(mode), hs).get('a');
+    assert.deepEqual([a.avgPointsMade, a.avgMargin, a.avgMiss], [105, 5, 30], mode);
+  }
 });

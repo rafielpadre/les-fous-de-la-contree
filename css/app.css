@@ -912,3 +912,9 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
 /* Objectif de la partie, touchable sous la barre de progression */
 .legend .legend-target { font: inherit; color: inherit; padding: 6px 0; margin: -6px 0; text-decoration: underline dotted; text-underline-offset: 3px; }
 .legend .legend-target span { opacity: .7; }
+
+/* Filtre des stats par façon de compter (Tous / Classique / Points annonce) */
+.kind-switch.mode-switch { grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+.kind-switch.mode-switch button { font-size: 13.5px; padding: 7px 4px; min-height: 38px; min-width: 0; }
+.kind-switch.mode-switch .n { opacity: .6; font-weight: 600; font-size: 12px; }
+.nowrap { white-space: nowrap; }

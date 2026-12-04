@@ -17,8 +17,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 31;   // doit correspondre à 'fdc-v31' dans sw.js
-const APP_VERSION = `${APP_BUILD} — mode points annonce`;
+const APP_BUILD = 32;   // doit correspondre à 'fdc-v32' dans sw.js
+const APP_VERSION = `${APP_BUILD} — stats par façon de compter`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
@@ -100,10 +100,15 @@ function D() {
 }
 
 /** Toutes les statistiques à partir de listes de joueurs / parties / donnes. */
+const scoringOf = (g) => (g.rules?.scoring === 'annonce' ? 'annonce' : 'classique');
 function buildData(playersIn, allGames, allHands) {
   const players = [...playersIn].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   // Contrée (parties sans type, historiques) et tarot (type 'tarot') sont séparés
   const games = allGames.filter((g) => (g.type || 'contree') === 'contree');
+  // Stats de la contrée : toutes les parties, ou seulement celles d'une façon de compter (Joueurs, profils, Graphes)
+  const view = ui.scoringView || 'all';
+  const sgames = view === 'all' ? games : games.filter((g) => scoringOf(g) === view);
+  const sIds = new Set(sgames.map((g) => g.id));
   const tgames = allGames.filter((g) => g.type === 'tarot');
   const contreeIds = new Set(games.map((g) => g.id));
   const tarotIds = new Set(tgames.map((g) => g.id));
@@ -118,7 +123,9 @@ function buildData(playersIn, allGames, allHands) {
   const tevaluated = evaluateTarot(tgames, thands).sort((a, b) => (b.game.startedAt ?? 0) - (a.game.startedAt ?? 0));
   return {
     players, games, hands, byId, byGame, evaluated,
-    stats: computeStats(players, games, hands), timeline: timeline(players, games, hands),
+    sgames, shands: hands.filter((h) => sIds.has(h.gameId)),
+    stats: computeStats(players, sgames, hands.filter((h) => sIds.has(h.gameId))),
+    timeline: timeline(players, sgames, hands.filter((h) => sIds.has(h.gameId))),
     tgames, thands, tevaluated,
     tstats: computeTarotStats(players, tgames, thands), ttimeline: tarotTimeline(players, tgames, thands),
   };
@@ -176,6 +183,7 @@ const teamNames = (team) => team.map((id) => esc(P(id).name)).join(' & ');
 
 // ------------------------------------------------------------ état d'interface
 const ui = {
+  scoringView: (() => { try { return localStorage.getItem('fdc:scoringView') || 'all'; } catch { return 'all'; } })(),   // stats contrée : 'all' | 'classique' | 'annonce'
   sheet: null,          // { kind, draft, ... }
   gameView: 'game',     // 'game' | 'career' (stats affichées pendant une partie)
   toast: null,
@@ -201,6 +209,17 @@ function setKind(k) {
   try { localStorage.setItem('fdc:kind', k); } catch { /* stockage indisponible */ }
 }
 /** Sélecteur Contrée | Tarot en haut des écrans. */
+/** Filtre des stats de la contrée par façon de compter (affiché dès qu'une partie est en points annonce). */
+function scoringSwitch() {
+  if (ui.kind !== 'contree') return '';
+  const d = D();
+  const view = ui.scoringView || 'all';
+  if (view === 'all' && !d.games.some((g) => scoringOf(g) === 'annonce')) return '';
+  const n = (m) => d.games.filter((g) => m === 'all' || scoringOf(g) === m).length;
+  const b = (v, l) => `<button data-act="scoring-view" data-v="${v}" aria-pressed="${view === v}">${l} <span class="n">${n(v)}</span></button>`;
+  return `<div class="kind-switch mode-switch" role="group" aria-label="Stats selon la façon de compter">
+    ${b('all', 'Tous')}${b('classique', 'Classique')}${b('annonce', 'Pts annonce')}</div>`;
+}
 function kindSwitch() {
   return `<div class="kind-switch" role="group" aria-label="Jeu">
     <button data-act="kind" data-v="contree" aria-pressed="${ui.kind === 'contree'}"><span class="suit red">♥</span> Contrée</button>
@@ -831,7 +850,7 @@ function handRow(row, n, teams) {
 // ============================================================ JOUEURS
 function playersPage() {
   const d = D();
-  let body = kindSwitch();
+  let body = kindSwitch() + scoringSwitch();
   const imp = importButton();
   if (imp) body += `<div style="margin-top:12px">${imp}</div>`;
   if (!d.players.length) {
@@ -851,7 +870,7 @@ function playersPage() {
     }).join('');
     body += '</ul>';
 
-    const duos = computeDuos(d.games, d.hands)
+    const duos = computeDuos(d.sgames, d.shands)
       .filter((x) => x.games >= 1)
       .sort((a, b) => b.winPct - a.winPct || b.games - a.games)
       .slice(0, 6);
@@ -910,13 +929,16 @@ function playerPage(id, opts = {}) {
         <dt>Prises sur les donnes jouées</dt><dd>${s.takes}/${s.handsDealt} (${pct(s.takeRate)})</dd>
         <dt>Prises solo réussies</dt><dd>${s.soloMade}/${s.soloTakes} (${pct(s.soloPct)})</dd>
         <dt>Prises partagées réussies</dt><dd>${s.sharedMade}/${s.sharedTakes} (${pct(s.sharedPct)})</dd>
-        <dt>Points moyens par contrat réussi</dt><dd>${num(s.avgPointsMade)}</dd>
         <dt>Annonce moyenne</dt><dd>${num(s.avgBid)}</dd>
+        <dt>Points faits moyens (contrats réussis)</dt><dd>${num(s.avgPointsMade)}</dd>
+        <dt>Avance sur l'annonce (réussis)</dt><dd>${s.avgMargin == null ? '–' : `+${num(s.avgMargin)}`}</dd>
+        <dt>Points manquants (chutés)</dt><dd>${s.avgMiss == null ? '–' : `−${num(s.avgMiss)}`}</dd>
         <dt>Couleur préférée</dt><dd>${fav}</dd>
         <dt>Capots réalisés (annoncés)</dt><dd>${s.capots} (${s.capotsAnnounced})</dd>
         <dt>Générales réussies</dt><dd>${s.generales}</dd>
         <dt>Belotes</dt><dd>${s.belotes}</dd>
       </dl>
+      ${bidReading(s)}
     </div>
 
     <h2>Contres et défense</h2>
@@ -1214,7 +1236,9 @@ const GAME_STATS_C = [
   { key: 'takeRate', label: '% de prises sur les donnes jouées', unit: '%' },
   { key: 'takesMade', label: 'Prises réussies', unit: '' },
   { key: 'takes', label: 'Prises tentées', unit: '' },
-  { key: 'avgPointsMade', label: 'Points moyens par contrat réussi', unit: 'pts' },
+  { key: 'avgPointsMade', label: 'Points faits moyens (contrats réussis)', unit: 'pts' },
+  { key: 'avgMargin', label: 'Avance sur l\'annonce (contrats réussis)', unit: 'pts' },
+  { key: 'avgMiss', label: 'Points manquants (contrats chutés)', unit: 'pts' },
   { key: 'avgBid', label: 'Annonce moyenne', unit: 'pts' },
   { key: 'coinchesWon', label: 'Contres réussis', unit: '' },
   { key: 'defensePct', label: '% de chutes infligées en défense', unit: '%' },
@@ -1335,7 +1359,7 @@ function gamePlayerPage(gid, pid) {
 /** En haut d'une fiche : « Cette partie | Carrière » si on vient d'une partie, sinon Contrée | Tarot. */
 function scopeOrKindSwitch(pid, opts) {
   const gid = opts.game?.id || opts.fromGame;
-  if (!gid) return opts.cross ? kindSwitch() : kindSwitch();
+  if (!gid) return kindSwitch() + scoringSwitch();
   return `<div class="kind-switch" role="group" aria-label="Période">
     <a href="#/gplayer/${gid}/${pid}" role="button" aria-pressed="${!!opts.game}">Cette partie</a>
     <a href="#/player/${pid}/${gid}" role="button" aria-pressed="${!opts.game}">Carrière</a>
@@ -1453,7 +1477,7 @@ function chartsPage() {
     fmt,
   };
 
-  let body = `${kindSwitch()}<div class="field" style="margin-top:14px"><label for="chart-stat">Statistique</label>
+  let body = `${kindSwitch()}${scoringSwitch()}<div class="field" style="margin-top:14px"><label for="chart-stat">Statistique</label>
     <select class="input" id="chart-stat" data-chart-stat>
       ${STATS.map((s) => `<option value="${s.key}" ${s.key === stat.key ? 'selected' : ''}>${s.label}</option>`).join('')}
     </select></div>
@@ -1485,6 +1509,21 @@ function chartsPage() {
       </tbody></table></div>`;
   }
   return shell('Graphiques', body, { active: 'charts' });
+}
+
+/**
+ * Lecture de l'écart entre points faits et annonce (belote comprise, capot et générale annoncés exclus).
+ * Seuils : 20 points d'avance en moyenne = sous-estime son jeu ; moins de 10 = annonce juste.
+ */
+function bidReading(s) {
+  if (s.avgMargin == null && s.avgMiss == null) return '';
+  let t;
+  if (s.avgMargin != null && s.avgMargin >= 20) t = `Quand il réussit, il fait en moyenne ${num(s.avgMargin)} points de plus que son annonce : il <b>sous-estime</b> plutôt son jeu.`;
+  else if (s.avgMargin != null && s.avgMargin < 10) t = `Quand il réussit, il ne dépasse son annonce que de ${num(s.avgMargin)} points en moyenne : il annonce <b>au plus juste</b>.`;
+  else if (s.avgMargin != null) t = `Quand il réussit, il fait en moyenne ${num(s.avgMargin)} points de plus que son annonce.`;
+  else t = '';
+  if (s.avgMiss != null) t += `${t ? ' ' : ''}Quand il chute, il lui manque ${num(s.avgMiss)} points en moyenne${s.avgMiss < 15 ? ' : des chutes de peu' : ''}.`;
+  return `<p class="small muted" style="margin:10px 0 0">${t} <span class="nowrap">(Points faits = cartes + belote.)</span></p>`;
 }
 
 // ============================================================ HISTORIQUE
@@ -1579,12 +1618,12 @@ function settingsPage(tabKey) {
       ${r.scoring === 'annonce' ? `<div class="panel formula">
         <p><b>Points annonce.</b> <code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
         <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote de l'attaque.</p>
-        <p>Le contrat est <b>réussi</b> si <code>p + b ≥ A</code> : la belote n'aide que l'attaque.</p>
-        <p>Réussi : attaque = <code>m × A + b</code>, défense = 0.</p>
+        <p>Le contrat est <b>réussi</b> si <code>p + b ≥ A</code> : la belote aide l'attaque à réussir, mais ne s'ajoute pas au score.</p>
+        <p>Réussi : attaque = <code>m × A</code>, défense = 0.</p>
         <p>Chuté : défense = <code>160</code>, ou <code>m × A</code> si elle avait contré ; attaque = 0.</p>
         <p>Un capot non annoncé ne rapporte que l'annonce. La belote de la défense ne compte pas.</p>
-        <p class="muted">Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 100 + 20 = 120, défense 0.
-        Chuté : défense 160. Contré et réussi : attaque 2 × 100 + 20 = 220. Contré et chuté : défense 2 × 100 = 200.</p>
+        <p class="muted">Exemple : 100 ♥, l'attaque fait 85 avec la belote → 85 + 20 = 105 ≥ 100, réussi : attaque 100, défense 0.
+        Chuté : défense 160. Contré et réussi : attaque 2 × 100 = 200. Contré et chuté : défense 2 × 100 = 200.</p>
       </div>` : `<div class="panel formula">
         <p><code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
         <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote.</p>
@@ -2116,7 +2155,7 @@ function newGameSheet() {
       <button class="choice" data-act="set" data-k="scoring" data-v="classique" aria-pressed="${dr.scoring !== 'annonce'}">Classique</button>
       <button class="choice" data-act="set" data-k="scoring" data-v="annonce" aria-pressed="${dr.scoring === 'annonce'}">Points annonce</button></div>
       <p class="small muted" style="margin:6px 0 0">${dr.scoring === 'annonce'
-        ? 'Réussi : l\'attaque marque son annonce (× 2 si contré), la défense 0. Chuté : la défense marque 160, ou 2 × l\'annonce si elle avait contré. La belote ne sert qu\'à l\'attaque.'
+        ? 'Réussi : l\'attaque marque son annonce (× 2 si contré), la défense 0. Chuté : la défense marque 160, ou 2 × l\'annonce si elle avait contré. La belote aide seulement l\'attaque à réussir, sans rapporter de points.'
         : 'On marque l\'annonce + les points faits ; la défense marque ses points.'}</p></div>
     <div class="field"><span class="lab">Options</span>
       <label class="toggle"><input type="checkbox" data-draft="allowSA" ${dr.allowSA ? 'checked' : ''}><span>Sans atout autorisé</span></label>
@@ -3012,6 +3051,12 @@ async function handle(act, el, id) {
       store.patch(id, { rules: { ...g.rules, scoring: to } });
       return afterHandChange(id, to === 'annonce' ? 'Comptage : points annonce' : 'Comptage : classique');
     }
+    case 'scoring-view': {
+      ui.scoringView = el.dataset.v;
+      try { localStorage.setItem('fdc:scoringView', ui.scoringView); } catch { /* rien */ }
+      version++;   // recalcul des stats avec le filtre
+      return render();
+    }
     case 'stop-game': {
       const e = D().evaluated.find((x) => x.game.id === id);
       if (!e) return;
@@ -3422,13 +3467,13 @@ function exportStats() {
   const d = D();
   const header = ['Joueur', 'Parties', 'Victoires', '% victoires', '% défaites', 'Donnes jouées', '% prises sur les donnes', 'Prises', 'Prises réussies', '% réussite', '% chute',
     'Prises solo', 'Prises solo réussies', 'Prises partagées', 'Prises partagées réussies',
-    'Points moyens / contrat réussi', 'Annonce moyenne', 'Capots', 'Générales', 'Contres', 'Contres réussis', 'Surcontres', 'Surcontres réussis',
+    'Points faits moyens / contrat réussi', 'Avance sur l\'annonce (réussis)', 'Points manquants (chutés)', 'Annonce moyenne', 'Capots', 'Générales', 'Contres', 'Contres réussis', 'Surcontres', 'Surcontres réussis',
     'Belotes', '% chutes infligées en défense', 'Meilleur partenaire', 'Adversaire redouté'];
   const rows = d.players.map((p) => {
     const s = d.stats.get(p.id);
     return [p.name, s.games, s.wins, s.winPct, s.lossPct, s.handsDealt, s.takeRate, s.takes, s.takesMade, s.takeMadePct, s.takeFailPct,
       s.soloTakes, s.soloMade, s.sharedTakes, s.sharedMade,
-      s.avgPointsMade, s.avgBid, s.capots, s.generales, s.coinches, s.coinchesWon, s.surcoinches, s.surcoinchesWon,
+      s.avgPointsMade, s.avgMargin, s.avgMiss, s.avgBid, s.capots, s.generales, s.coinches, s.coinchesWon, s.surcoinches, s.surcoinchesWon,
       s.belotes, s.defensePct, s.bestPartner ? P(s.bestPartner.id).name : '', s.nemesis ? P(s.nemesis.id).name : ''];
   });
   download('fous-contree-stats.csv', toCsv(header, rows));
