@@ -96,10 +96,11 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 | Parties, victoires, % victoires / défaites | Parties terminées seulement |
 | Prises, réussies, % réussite / chute | Contrats auxquels le joueur a participé : ses prises **solo** (il est le seul de son équipe à avoir annoncé) et les prises **partagées** (son partenaire avait aussi annoncé ; elles comptent pour les deux). Parties en cours comprises |
 | Prises solo / partagées | Les mêmes chiffres séparés selon le type de prise. Dans la saisie, la case « … avait aussi annoncé » rend la prise partagée |
-| Points faits moyens (contrats réussis) | Moyenne des **points faits** par l'attaque (cartes + sa belote, capot = 162) sur les contrats réussis auxquels le joueur a participé. Ne dépend pas de la façon de compter |
+| Points faits moyens (contrats réussis) | Moyenne des **points faits** par l'attaque (cartes + sa belote, capot non annoncé = 162) sur ses contrats réussis, solo ou partagés. Ne dépend pas de la façon de compter. Par construction : annonce moyenne des réussis + avance sur l'annonce = points faits moyens (exemple : 120 + 23 = 143) |
 | Avance sur l'annonce (réussis) | Moyenne de « points faits − annonce » sur les contrats réussis. Exemple : 100 annoncé, 130 faits → +30. Une grosse avance (20 et plus) veut dire qu'on **sous-estime** son jeu |
 | Points manquants (chutés) | Moyenne de « annonce − points faits » sur les contrats chutés. Exemple : 120 annoncé, 100 faits → 20 manquants. Capot et générale annoncés sont exclus de ces deux écarts |
-| Annonce moyenne | Moyenne des annonces de 80 à 160 faites comme preneur (dernière annonce de l'équipe ; capot et générale exclus) |
+| Annonce moyenne (toutes ses prises) | Moyenne des annonces de 80 à 160 sur ses prises, réussies ou chutées. Sur une **prise partagée**, la dernière annonce de l'équipe compte **pour les deux** partenaires ; quand seul son partenaire a annoncé, elle ne compte pas pour lui |
+| Annonce moyenne (contrats réussis) | La même, sur ses contrats réussis seulement |
 | Contre réussi | Le joueur a contré et le contrat adverse a chuté |
 | Surcontre réussi | Le joueur a surcontré et son contrat est passé |
 | Chutes infligées en défense | Part des contrats adverses qui chutent quand le joueur défend |

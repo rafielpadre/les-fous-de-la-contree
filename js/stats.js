@@ -59,7 +59,7 @@ function emptyStats(id) {
     takes: 0, takesMade: 0, takesFailed: 0, takeMadePct: null, takeFailPct: null,
     soloTakes: 0, soloMade: 0, soloPct: null,
     sharedTakes: 0, sharedMade: 0, sharedPct: null,
-    avgPointsMade: null, avgBid: null,
+    avgPointsMade: null, avgBid: null, avgBidMade: null,
     capots: 0, capotsAnnounced: 0, generales: 0,
     coinches: 0, coinchesWon: 0, coinchePct: null,
     surcoinches: 0, surcoinchesWon: 0, surcoinchePct: null,
@@ -71,7 +71,7 @@ function emptyStats(id) {
     partners: {}, opponents: {},
     bestPartner: null, nemesis: null,
     timeline: [],      // [{t, winPct, takePct}] après chaque partie terminée
-    _made: [], _bids: [], _margin: [], _miss: [],
+    _made: [], _bids: [], _bidsMade: [], _margin: [], _miss: [],
   };
 }
 
@@ -107,23 +107,22 @@ export function computeStats(players, games, hands, { minGamesForDuo = 2 } = {})
         tk.takes++;
         if (h.shared) { tk.sharedTakes++; if (row.made) tk.sharedMade++; }
         else { tk.soloTakes++; if (row.made) tk.soloMade++; }
+        // Annonce, couleur et capot annoncé : la dernière annonce de l'équipe, comptée pour
+        // le preneur et, si la prise est partagée, pour son partenaire aussi (même annonce pour les deux).
+        if (h.bid === 'capot') tk.capotsAnnounced++;
+        tk.suitCounts[h.suit] = (tk.suitCounts[h.suit] || 0) + 1;
         const hp = handPoints(row);
+        if (hp.gap !== null) tk._bids.push(bidValue(h.bid));   // annonces chiffrées (80 à 160)
         if (row.made) {
           tk.takesMade++;
-          tk._made.push(hp.done);                          // points faits (pas les points marqués)
-          if (hp.gap !== null) tk._margin.push(hp.gap);    // avance sur l'annonce
           if (h.capot) tk.capots++;
+          // Points faits, annonce des réussis et avance : mêmes donnes (capot et générale annoncés exclus),
+          // donc annonce moyenne des réussis + avance = points faits moyens.
+          if (hp.gap !== null) { tk._made.push(hp.done); tk._bidsMade.push(bidValue(h.bid)); tk._margin.push(hp.gap); }
         } else {
           tk.takesFailed++;
           if (hp.gap !== null) tk._miss.push(-hp.gap);     // points qui ont manqué
         }
-      }
-      // Annonce, couleur et capot annoncé : c'est la dernière annonce, celle du preneur
-      if (get(h.taker)) {
-        const tk = get(h.taker);
-        if (h.bid === 'capot') tk.capotsAnnounced++;
-        if (bidValue(h.bid) <= 160) tk._bids.push(bidValue(h.bid));
-        tk.suitCounts[h.suit] = (tk.suitCounts[h.suit] || 0) + 1;
       }
       // La générale est un exploit individuel : elle reste au preneur
       if (row.made && h.bid === 'generale' && get(h.taker)) get(h.taker).generales++;
@@ -185,6 +184,7 @@ export function computeStats(players, games, hands, { minGamesForDuo = 2 } = {})
     s.sharedPct = pct(s.sharedMade, s.sharedTakes);
     s.avgPointsMade = mean(s._made);
     s.avgBid = mean(s._bids);
+    s.avgBidMade = mean(s._bidsMade);
     s.avgMargin = mean(s._margin);
     s.avgMiss = mean(s._miss);
     s.coinchePct = pct(s.coinchesWon, s.coinches);
@@ -194,7 +194,7 @@ export function computeStats(players, games, hands, { minGamesForDuo = 2 } = {})
     s.favSuit = suits.length ? suits[0][0] : null;
     s.bestPartner = pickDuo(s.partners, minGamesForDuo, 'max');
     s.nemesis = pickDuo(s.opponents, minGamesForDuo, 'min');
-    delete s._made; delete s._bids; delete s._margin; delete s._miss;
+    delete s._made; delete s._bids; delete s._bidsMade; delete s._margin; delete s._miss;
   }
   return S;
 }
@@ -323,10 +323,10 @@ export function timeline(players, games, hands) {
         if (h.shared) { tk.sharedTakes++; if (row.made) tk.sharedMade++; }
         else { tk.soloTakes++; if (row.made) tk.soloMade++; }
         const hp = handPoints(row);
-        if (row.made) { tk.takesMade++; tk.made.push(hp.done); if (hp.gap !== null) tk.margin.push(hp.gap); if (h.capot) tk.capots++; }
+        if (hp.gap !== null) tk.bids.push(bidValue(h.bid));   // même annonce pour les deux partenaires
+        if (row.made) { tk.takesMade++; if (hp.gap !== null) { tk.made.push(hp.done); tk.margin.push(hp.gap); } if (h.capot) tk.capots++; }
         else if (hp.gap !== null) tk.miss.push(-hp.gap);
       }
-      if (acc[h.taker] && bidValue(h.bid) <= 160) acc[h.taker].bids.push(bidValue(h.bid));
       for (const pid of teams[1 - row.attack]) {
         if (!acc[pid]) continue;
         acc[pid].defenses++;

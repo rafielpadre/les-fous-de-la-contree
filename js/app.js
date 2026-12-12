@@ -17,7 +17,7 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 32;   // doit correspondre à 'fdc-v32' dans sw.js
+const APP_BUILD = 33;   // doit correspondre à 'fdc-v33' dans sw.js
 const APP_VERSION = `${APP_BUILD} — stats par façon de compter`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
@@ -929,7 +929,8 @@ function playerPage(id, opts = {}) {
         <dt>Prises sur les donnes jouées</dt><dd>${s.takes}/${s.handsDealt} (${pct(s.takeRate)})</dd>
         <dt>Prises solo réussies</dt><dd>${s.soloMade}/${s.soloTakes} (${pct(s.soloPct)})</dd>
         <dt>Prises partagées réussies</dt><dd>${s.sharedMade}/${s.sharedTakes} (${pct(s.sharedPct)})</dd>
-        <dt>Annonce moyenne</dt><dd>${num(s.avgBid)}</dd>
+        <dt>Annonce moyenne (toutes ses prises)</dt><dd>${num(s.avgBid)}</dd>
+        <dt>Annonce moyenne (contrats réussis)</dt><dd>${num(s.avgBidMade)}</dd>
         <dt>Points faits moyens (contrats réussis)</dt><dd>${num(s.avgPointsMade)}</dd>
         <dt>Avance sur l'annonce (réussis)</dt><dd>${s.avgMargin == null ? '–' : `+${num(s.avgMargin)}`}</dd>
         <dt>Points manquants (chutés)</dt><dd>${s.avgMiss == null ? '–' : `−${num(s.avgMiss)}`}</dd>
@@ -1523,7 +1524,7 @@ function bidReading(s) {
   else if (s.avgMargin != null) t = `Quand il réussit, il fait en moyenne ${num(s.avgMargin)} points de plus que son annonce.`;
   else t = '';
   if (s.avgMiss != null) t += `${t ? ' ' : ''}Quand il chute, il lui manque ${num(s.avgMiss)} points en moyenne${s.avgMiss < 15 ? ' : des chutes de peu' : ''}.`;
-  return `<p class="small muted" style="margin:10px 0 0">${t} <span class="nowrap">(Points faits = cartes + belote.)</span></p>`;
+  return `<p class="small muted" style="margin:10px 0 0">${t} Toutes ces stats portent sur ses prises, solo ou partagées (même annonce pour les deux partenaires) ; points faits = cartes + belote, capot et générale annoncés exclus.</p>`;
 }
 
 // ============================================================ HISTORIQUE
@@ -3467,13 +3468,13 @@ function exportStats() {
   const d = D();
   const header = ['Joueur', 'Parties', 'Victoires', '% victoires', '% défaites', 'Donnes jouées', '% prises sur les donnes', 'Prises', 'Prises réussies', '% réussite', '% chute',
     'Prises solo', 'Prises solo réussies', 'Prises partagées', 'Prises partagées réussies',
-    'Points faits moyens / contrat réussi', 'Avance sur l\'annonce (réussis)', 'Points manquants (chutés)', 'Annonce moyenne', 'Capots', 'Générales', 'Contres', 'Contres réussis', 'Surcontres', 'Surcontres réussis',
+    'Points faits moyens / contrat réussi', 'Avance sur l\'annonce (réussis)', 'Points manquants (chutés)', 'Annonce moyenne', 'Annonce moyenne (réussis)', 'Capots', 'Générales', 'Contres', 'Contres réussis', 'Surcontres', 'Surcontres réussis',
     'Belotes', '% chutes infligées en défense', 'Meilleur partenaire', 'Adversaire redouté'];
   const rows = d.players.map((p) => {
     const s = d.stats.get(p.id);
     return [p.name, s.games, s.wins, s.winPct, s.lossPct, s.handsDealt, s.takeRate, s.takes, s.takesMade, s.takeMadePct, s.takeFailPct,
       s.soloTakes, s.soloMade, s.sharedTakes, s.sharedMade,
-      s.avgPointsMade, s.avgMargin, s.avgMiss, s.avgBid, s.capots, s.generales, s.coinches, s.coinchesWon, s.surcoinches, s.surcoinchesWon,
+      s.avgPointsMade, s.avgMargin, s.avgMiss, s.avgBid, s.avgBidMade, s.capots, s.generales, s.coinches, s.coinchesWon, s.surcoinches, s.surcoinchesWon,
       s.belotes, s.defensePct, s.bestPartner ? P(s.bestPartner.id).name : '', s.nemesis ? P(s.nemesis.id).name : ''];
   });
   download('fous-contree-stats.csv', toCsv(header, rows));

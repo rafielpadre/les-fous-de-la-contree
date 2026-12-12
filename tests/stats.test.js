@@ -41,8 +41,8 @@ test('stats individuelles', () => {
   const d = S.get('d');
   assert.equal(d.capots, 1);
   assert.equal(d.capotsAnnounced, 1);
-  assert.equal(d.avgPointsMade, 162);
-  assert.equal(d.avgMargin, null);               // capot annoncé : pas d'écart chiffré
+  assert.equal(d.avgPointsMade, null);           // capot annoncé : exclu des points faits, de l'annonce et de l'écart
+  assert.equal(d.avgMargin, null);
   assert.equal(S.get('c').avgMiss, 40);          // 120 annoncé, 80 faits
   assert.equal(d.avgBid, null);           // capot exclu de l'annonce moyenne
   const c = S.get('c');
@@ -99,7 +99,9 @@ test('prise partagée : comptée pour les deux partenaires', () => {
   assert.equal(b.sharedPct, 100);
   assert.equal(a.soloPct, 0);
   assert.equal(S.get('c').takes, 0);
-  assert.equal(a.avgBid, 80);                    // l'annonce de 110 reste à b, le preneur
+  assert.equal(a.avgBid, 95);                    // prise partagée : l'annonce de 110 compte aussi pour a → (110 + 80) / 2
+  assert.equal(a.avgBidMade, 110);
+  assert.equal(a.avgBidMade + a.avgMargin, a.avgPointsMade);   // 110 + 8 = 118
   assert.equal(b.avgBid, 110);
   const gs = gameStats(g[0], hs);
   assert.deepEqual([gs.a.takes, gs.a.made, gs.a.shared], [2, 1, 1]);
@@ -141,4 +143,19 @@ test('points faits et écart identiques quelle que soit la façon de compter', (
     const a = computeStats(players, mk(mode), hs).get('a');
     assert.deepEqual([a.avgPointsMade, a.avgMargin, a.avgMiss], [105, 5, 30], mode);
   }
+});
+
+test('annonce : la même pour les deux partenaires si la prise est partagée, rien pour le partenaire sinon', () => {
+  const g = [{ id: 'g', teams: [['a', 'b'], ['c', 'd']], rules: { target: 2000 }, startedAt: 1 }];
+  const hs = [
+    { gameId: 'g', idx: 0, taker: 'b', bid: 120, suit: 'H', attackPoints: 130 },                 // b seul : pas pour a
+    { gameId: 'g', idx: 1, taker: 'b', shared: true, bid: 100, suit: 'S', attackPoints: 125 },   // partagée : 100 pour a et b
+    { gameId: 'g', idx: 2, taker: 'a', bid: 90, suit: 'S', attackPoints: 100, capot: false },     // a seul
+  ];
+  const S = computeStats(players, g, hs);
+  const a = S.get('a'), b = S.get('b');
+  assert.deepEqual([a.takes, a.avgBid, a.avgBidMade, a.avgPointsMade, a.avgMargin], [2, 95, 95, 112.5, 17.5]);
+  assert.deepEqual([b.takes, b.avgBid], [2, 110]);
+  for (const x of [a, b]) assert.equal(x.avgBidMade + x.avgMargin, x.avgPointsMade);
+  assert.equal(a.favSuit, 'S');
 });
