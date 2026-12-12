@@ -35,8 +35,8 @@ test('stats individuelles', () => {
   const b = S.get('b');
   assert.equal(b.wins, 2);
   assert.equal(b.belotes, 1);
-  assert.equal(b.avgPointsMade, 90);             // 70 + 20 de belote
-  assert.equal(b.avgMargin, 10);                 // 90 − 80
+  assert.equal(b.avgPointsMade, 70);             // la belote ne compte pas dans les points faits
+  assert.equal(b.avgMargin, -10);                // 70 − 80 : réussi grâce à la belote
   assert.equal(b.streak, 2);
   const d = S.get('d');
   assert.equal(d.capots, 1);
@@ -136,12 +136,12 @@ test('% de prises sur les donnes jouées (donnes passées comprises)', () => {
 test('points faits et écart identiques quelle que soit la façon de compter', () => {
   const mk = (scoring) => [{ id: 'g', teams: [['a', 'b'], ['c', 'd']], rules: { target: 2000, scoring }, startedAt: 1 }];
   const hs = [
-    { gameId: 'g', idx: 0, taker: 'a', bid: 100, suit: 'H', attackPoints: 85, beloteBy: 'a' },   // 105 faits, +5
+    { gameId: 'g', idx: 0, taker: 'a', bid: 100, suit: 'H', attackPoints: 85, beloteBy: 'a' },   // 85 faits (belote exclue), −15
     { gameId: 'g', idx: 1, taker: 'a', bid: 120, suit: 'S', attackPoints: 90 },                  // chuté de 30
   ];
   for (const mode of ['classique', 'annonce']) {
     const a = computeStats(players, mk(mode), hs).get('a');
-    assert.deepEqual([a.avgPointsMade, a.avgMargin, a.avgMiss], [105, 5, 30], mode);
+    assert.deepEqual([a.avgPointsMade, a.avgMargin, a.avgMiss], [85, -15, 30], mode);
   }
 });
 
@@ -158,4 +158,13 @@ test('annonce : la même pour les deux partenaires si la prise est partagée, ri
   assert.deepEqual([b.takes, b.avgBid], [2, 110]);
   for (const x of [a, b]) assert.equal(x.avgBidMade + x.avgMargin, x.avgPointsMade);
   assert.equal(a.favSuit, 'S');
+});
+
+test('points faits : plafonnés à 160 (capot), belote non comprise', () => {
+  const g = [{ id: 'g', teams: [['a', 'b'], ['c', 'd']], rules: { target: 9999 }, startedAt: 1 }];
+  const run = (h) => computeStats(players, g, [{ gameId: 'g', idx: 0, taker: 'a', suit: 'H', ...h }]).get('a');
+  let a = run({ bid: 100, capot: true, beloteBy: 'a' });            // capot belotté non annoncé
+  assert.deepEqual([a.avgPointsMade, a.avgMargin], [160, 60]);
+  a = run({ bid: 140, attackPoints: 115, beloteBy: 'a' });          // chuté : 115 + 20 < 140 → manque 140 − 115 = 25 (belote exclue)
+  assert.equal(a.avgMiss, 25);
 });
