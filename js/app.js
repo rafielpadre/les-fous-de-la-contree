@@ -17,7 +17,7 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 34;   // doit correspondre à 'fdc-v34' dans sw.js
+const APP_BUILD = 35;   // doit correspondre à 'fdc-v35' dans sw.js
 const APP_VERSION = `${APP_BUILD} — stats par façon de compter`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
@@ -1524,7 +1524,7 @@ function bidReading(s) {
   else if (s.avgMargin != null) t = `Quand il réussit, il fait en moyenne ${num(s.avgMargin)} points de plus que son annonce.`;
   else t = '';
   if (s.avgMiss != null) t += `${t ? ' ' : ''}Quand il chute, il lui manque ${num(s.avgMiss)} points en moyenne${s.avgMiss < 15 ? ' : des chutes de peu' : ''}.`;
-  return `<p class="small muted" style="margin:10px 0 0">${t} Toutes ces stats portent sur ses prises, solo ou partagées (même annonce pour les deux partenaires) ; points faits = points de cartes, sans la belote, 160 au plus (capot = 160) ; capot et générale annoncés exclus.</p>`;
+  return `<p class="small muted" style="margin:10px 0 0">${t} Toutes ces stats portent sur ses prises, solo ou partagées (même annonce pour les deux partenaires) ; points faits = cartes + belote, 160 au plus (capot = 160) ; capot et générale annoncés exclus.</p>`;
 }
 
 // ============================================================ HISTORIQUE

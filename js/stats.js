@@ -18,15 +18,16 @@ export function contractors(h, teams) {
 const pct = (num, den) => (den > 0 ? (100 * num) / den : null);
 
 /**
- * Points faits par l'attaque sur une donne jouée : ses points de cartes, plafonnés à 160
- * (on ne peut pas annoncer plus de 160 ; un capot vaut donc 160), sans la belote.
- * Indépendants de la façon de compter. L'écart à l'annonce n'a de sens que pour les
- * annonces chiffrées (80 à 160), pas pour capot / générale annoncés.
- * Un contrat réussi grâce à la belote peut avoir une avance négative (85 faits sur 100).
+ * Points faits par l'attaque sur une donne jouée : ses points de cartes + sa belote
+ * (on annonce en sachant qu'on l'a), plafonnés à 160, la plus haute annonce chiffrée
+ * (un capot vaut donc 160). Indépendants de la façon de compter.
+ * Exemple : 110 annoncé, 90 + belote = 110 faits → avance 0 ; 130 faits → +20.
+ * L'écart à l'annonce n'a de sens que pour les annonces chiffrées (80 à 160),
+ * pas pour capot / générale annoncés.
  */
 export function handPoints(row) {
   const d = row.detail;
-  const done = Math.min(d.p, 160);
+  const done = Math.min(d.p + d.b_a, 160);
   const scorable = !d.announcedCapot && d.A <= 160;
   return { done, gap: scorable ? done - d.A : null };
 }
@@ -249,7 +250,7 @@ export function gameStats(game, hands) {
       if (!t) continue;
       t.takes++;
       if (h.shared) t.shared++;
-      if (r.made) { t.made++; t.points += Math.min(r.detail.p, 160); }   // points faits (max 160, sans belote)
+      if (r.made) { t.made++; t.points += Math.min(r.detail.p + r.detail.b_a, 160); }   // points faits (belote comprise, max 160)
     }
     if (h.coincheBy && out[h.coincheBy]) {
       out[h.coincheBy].coinches++;
