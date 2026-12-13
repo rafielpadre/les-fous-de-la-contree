@@ -46,6 +46,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 
 - **Profil de chaque joueur** avec sa photo : victoires, prises réussies, points faits moyens, avance sur l'annonce (sous-estime-t-on son jeu ?), annonce moyenne, contres réussis, chutes infligées en défense, belotes, capots, meilleur partenaire et adversaire redouté. Au tarot : niveau de ses prises (Petite, Garde…), place moyenne, podiums, petits au bout…
 - **Stats d'une partie** : touchez un joueur pendant la partie pour voir sa fiche détaillée sur cette partie seulement, ou basculez sur sa carrière.
+- **Classement** au choix de la statistique, dans un groupe ou sur **tous les groupes du téléphone** (fiches reliées fusionnées), avec un minimum de parties.
 - **Graphes** : choisissez une statistique et les joueurs à comparer, et suivez leur évolution partie après partie. Pendant une partie, une courbe par joueur se met à jour à chaque donne.
 - **Export CSV** des statistiques et de toutes les donnes, pour Excel.
 

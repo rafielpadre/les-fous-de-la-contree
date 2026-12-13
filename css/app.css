@@ -918,3 +918,9 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
 .kind-switch.mode-switch button { font-size: 13.5px; padding: 7px 4px; min-height: 38px; min-width: 0; }
 .kind-switch.mode-switch .n { opacity: .6; font-weight: 600; font-size: 12px; }
 .nowrap { white-space: nowrap; }
+
+/* Classement (onglet Joueurs) */
+.rank-ctl .rank-min { width: auto; flex: none; min-height: 40px; padding: 6px 10px; font-size: 14px; }
+.kind-switch.rank-scope button { font-size: 13.5px; padding: 7px 4px; min-height: 40px; min-width: 0; }
+.rank.g2 { color: #8d939c; }
+.rank.g3 { color: #b0703a; }

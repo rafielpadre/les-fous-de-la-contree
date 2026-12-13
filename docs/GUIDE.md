@@ -108,6 +108,12 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 | Meilleur partenaire / adversaire redouté | Meilleur et pire taux de victoire, à partir de 2 parties ensemble |
 | Évolution | % de victoires et % de prises réussies cumulés après chaque partie |
 
+**Classement (onglet Joueurs)** : choisissez la statistique (% de victoires, % de prises réussies, annonce moyenne, points faits, avance sur l'annonce, points manquants, contres, défense, capots, belotes, meilleure série… ; au tarot : victoires, podiums, place moyenne, score final…). Deux portées :
+- **Ce groupe** ;
+- **Tous mes groupes** : tous les joueurs des groupes enregistrés sur ce téléphone, mélangés. Les fiches reliées d'un groupe à l'autre comptent pour un seul joueur, avec les noms des groupes sous son nom.
+
+Le menu « Toutes / 3 / 5 / 10 parties min. » écarte les joueurs qui ont trop peu joué pour qu'un pourcentage veuille dire quelque chose. Sous chaque nom, l'échantillon est rappelé (« sur 12 prises »). Pour « Points manquants » et « Place moyenne », le plus petit est le meilleur. Les ex aequo partagent le même rang. Les joueurs sans valeur pour la statistique choisie restent accessibles dessous (« Autres joueurs du groupe »). Les choix sont mémorisés sur le téléphone.
+
 **Comparer les façons de compter** : dès qu'une partie a été jouée en points annonce, les écrans Joueurs, profils et Graphes affichent un filtre **Tous · Classique · Pts annonce**. Les stats ne portent alors que sur les parties de la façon de compter choisie, pour voir si un joueur s'en sort mieux dans l'une ou l'autre. Le choix est mémorisé sur le téléphone.
 
 Exports CSV (ouvrables dans Excel) : **Réglages → App → Exporter**.

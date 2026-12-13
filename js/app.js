@@ -17,8 +17,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 35;   // doit correspondre à 'fdc-v35' dans sw.js
-const APP_VERSION = `${APP_BUILD} — stats par façon de compter`;
+const APP_BUILD = 36;   // doit correspondre à 'fdc-v36' dans sw.js
+const APP_VERSION = `${APP_BUILD} — classement par statistique`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
@@ -848,6 +848,125 @@ function handRow(row, n, teams) {
 }
 
 // ============================================================ JOUEURS
+// ============================================================ CLASSEMENT (onglet Joueurs)
+// Statistiques proposées. fmt : 'pct' | 'int' | 'num' | 'signed' ; asc : le plus petit est le meilleur ;
+// n(s) : taille de l'échantillon, rappelée sous le nom (« sur 12 prises »).
+const RANK_STATS_C = [
+  { key: 'winPct', label: '% de victoires', fmt: 'pct', n: (s) => [s.games, 'partie'] },
+  { key: 'wins', label: 'Victoires', fmt: 'int', n: (s) => [s.games, 'partie'] },
+  { key: 'games', label: 'Parties jouées', fmt: 'int' },
+  { key: 'takeMadePct', label: '% de prises réussies', fmt: 'pct', n: (s) => [s.takes, 'prise'] },
+  { key: 'takes', label: 'Prises tentées', fmt: 'int', n: (s) => [s.games, 'partie'] },
+  { key: 'takeRate', label: '% de prises sur les donnes jouées', fmt: 'pct', n: (s) => [s.handsDealt, 'donne'] },
+  { key: 'avgBid', label: 'Annonce moyenne', fmt: 'num', n: (s) => [s.takes, 'prise'] },
+  { key: 'avgPointsMade', label: 'Points faits moyens (réussis)', fmt: 'num', n: (s) => [s.takesMade, 'contrat réussi', 'contrats réussis'] },
+  { key: 'avgMargin', label: 'Avance sur l\'annonce (réussis)', fmt: 'signed', n: (s) => [s.takesMade, 'contrat réussi', 'contrats réussis'] },
+  { key: 'avgMiss', label: 'Points manquants (chutés) — le moins', fmt: 'num', asc: true, n: (s) => [s.takesFailed, 'chute'] },
+  { key: 'coinchePct', label: '% de contres réussis', fmt: 'pct', n: (s) => [s.coinches, 'contre'] },
+  { key: 'coinchesWon', label: 'Contres réussis', fmt: 'int', n: (s) => [s.coinches, 'contre'] },
+  { key: 'defensePct', label: '% de chutes infligées en défense', fmt: 'pct', n: (s) => [s.defenses, 'défense'] },
+  { key: 'capots', label: 'Capots réalisés', fmt: 'int', n: (s) => [s.takes, 'prise'] },
+  { key: 'belotes', label: 'Belotes', fmt: 'int', n: (s) => [s.games, 'partie'] },
+  { key: 'bestStreak', label: 'Meilleure série de victoires', fmt: 'int', n: (s) => [s.games, 'partie'] },
+];
+const RANK_STATS_T = TAROT_TIMELINE_STATS.map((x) => ({
+  key: x.key, label: x.label,
+  fmt: x.unit === '%' ? 'pct' : x.unit === '' ? 'int' : 'num',
+  asc: x.key === 'avgRank',
+  n: (s) => [s.games, 'partie'],
+}));
+const RANK_MINS = [1, 3, 5, 10];
+
+function rankPrefs(tarot) {
+  const list = tarot ? RANK_STATS_T : RANK_STATS_C;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('fdc:rank') || '{}') || {}; } catch { saved = {}; }
+  const k = tarot ? 'tarot' : 'contree';
+  const stat = list.find((x) => x.key === saved[`${k}Stat`]) || list[0];
+  const scope = saved.scope === 'all' && store.listGroups().length > 1 ? 'all' : 'group';
+  const min = RANK_MINS.includes(saved.min) ? saved.min : 1;
+  return { list, stat, scope, min, k };
+}
+function saveRankPref(key, value) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('fdc:rank') || '{}') || {}; } catch { saved = {}; }
+  saved[key] = value;
+  try { localStorage.setItem('fdc:rank', JSON.stringify(saved)); } catch { /* stockage indisponible */ }
+}
+function fmtRank(v, fmt) {
+  if (v == null) return '–';
+  if (fmt === 'pct') return pct(v);
+  if (fmt === 'int') return String(v);
+  if (fmt === 'signed') return `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v))}`;
+  return num(v, v < 10 ? 1 : 0);
+}
+
+/**
+ * Classement des joueurs sur une statistique, dans le groupe ou sur tous les groupes du téléphone
+ * (les fiches reliées sont fusionnées). Renvoie { html, rankedIds } ; les joueurs sans valeur ne sont pas classés.
+ */
+function rankingBlock(tarot) {
+  const { list, stat, scope, min, k } = rankPrefs(tarot);
+  const multi = store.listGroups().length > 1;
+  const curGroup = store.getState().group?.id;
+  let src;
+  if (scope === 'all') {
+    const c = cross();
+    src = c.players.map((p) => {
+      const person = c.people[p.id];
+      const here = person?.groups.find((g) => g.id === curGroup);
+      const href = person?.personId ? `#/person/${person.personId}` : here ? `#/player/${here.pid}` : '';
+      const where = (person?.groups || []).map((g) => g.name).join(', ');
+      return { p, s: (tarot ? c.tstats : c.stats).get(p.id), href, where, herePid: here?.pid };
+    });
+  } else {
+    const d = D();
+    src = d.players.map((p) => ({ p, s: (tarot ? d.tstats : d.stats).get(p.id), href: `#/player/${p.id}`, where: '', herePid: p.id }));
+  }
+  const ranked = src
+    .filter((x) => x.s && x.s.games >= min && typeof x.s[stat.key] === 'number' && !Number.isNaN(x.s[stat.key]))
+    .sort((a, b) => (stat.asc ? a.s[stat.key] - b.s[stat.key] : b.s[stat.key] - a.s[stat.key]) || b.s.games - a.s.games || a.p.name.localeCompare(b.p.name, 'fr'));
+  // Rang partagé en cas d'égalité (1, 2, 2, 4…)
+  let prev = null, rank = 0;
+  const rows = ranked.map((x, i) => {
+    const v = x.s[stat.key];
+    if (v !== prev) { rank = i + 1; prev = v; }
+    const [n, one, many] = stat.n ? stat.n(x.s) : [null];
+    const sample = n == null ? '' : `sur ${n} ${n > 1 ? (many || `${one}s`) : one}`;
+    const sub = [sample, scope === 'all' && multi ? x.where : ''].filter(Boolean).join(' · ');
+    const inner = `<span class="rank ${rank === 1 ? 'g1' : rank === 2 ? 'g2' : rank === 3 ? 'g3' : ''}">${rank}</span>${avatar(x.p)}
+        <span class="main"><span class="t">${esc(x.p.name)}</span>${sub ? `<br><span class="s">${esc(sub)}</span>` : ''}</span>
+        <span class="r">${fmtRank(v, stat.fmt)}</span>`;
+    return `<li>${x.href ? `<a class="item" href="${x.href}" style="text-decoration:none;color:inherit">${inner}</a>` : `<div class="item">${inner}</div>`}</li>`;
+  });
+  const opts = list.map((x) => `<option value="${x.key}" ${x.key === stat.key ? 'selected' : ''}>${esc(x.label)}</option>`).join('');
+  const html = `<h2>Classement</h2>
+    <div class="rank-ctl">
+      <select class="input" id="rank-stat" data-rank="${k}Stat" aria-label="Statistique du classement">${opts}</select>
+      <div class="row" style="gap:8px;margin-top:8px;align-items:center">
+        ${multi ? `<div class="kind-switch rank-scope" role="group" aria-label="Joueurs classés" style="flex:1">
+          <button data-act="rank-scope" data-v="group" aria-pressed="${scope === 'group'}">Ce groupe</button>
+          <button data-act="rank-scope" data-v="all" aria-pressed="${scope === 'all'}">Tous mes groupes</button></div>` : '<span style="flex:1"></span>'}
+        <select class="input rank-min" data-rank="min" aria-label="Nombre minimum de parties">
+          ${RANK_MINS.map((m) => `<option value="${m}" ${m === min ? 'selected' : ''}>${m === 1 ? 'Toutes' : `${m} parties min.`}</option>`).join('')}
+        </select>
+      </div>
+      ${scope === 'all' ? '<p class="small muted" style="margin:8px 0 0">Tous les groupes de ce téléphone. Les fiches reliées d\'un groupe à l\'autre comptent pour un seul joueur.</p>' : ''}
+    </div>
+    ${rows.length ? `<ul class="list" style="margin-top:10px">${rows.join('')}</ul>`
+      : `<p class="muted" style="margin-top:10px">Personne n'a encore de valeur pour cette statistique${min > 1 ? ` avec au moins ${min} parties` : ''}.</p>`}`;
+  // Fiches du groupe affiché déjà présentes dans le classement (pour ne pas les répéter dessous)
+  return { html, rankedIds: new Set(ranked.map((x) => x.herePid).filter(Boolean)), scope };
+}
+
+/** Autres joueurs du groupe (pas classés sur la statistique choisie), pour garder l'accès à toutes les fiches. */
+function otherPlayersBlock(d, rankedIds, line) {
+  const rest = d.players.filter((p) => !rankedIds.has(p.id));
+  if (!rest.length) return '';
+  return `<h2>${rankedIds.size ? 'Autres joueurs du groupe' : 'Joueurs du groupe'}</h2><ul class="list">${rest.map((p) => `<li><a class="item" href="#/player/${p.id}" style="text-decoration:none;color:inherit">${avatar(p)}
+      <span class="main"><span class="t">${esc(p.name)}</span><br><span class="s">${line(p)}</span></span></a></li>`).join('')}</ul>`;
+}
+
 function playersPage() {
   const d = D();
   let body = kindSwitch() + scoringSwitch();
@@ -856,19 +975,12 @@ function playersPage() {
   if (!d.players.length) {
     body += '<p class="muted">Aucun joueur pour l\'instant.</p>';
   } else {
-    body += '<ul class="list" style="margin-top:14px">';
-    const order = [...d.players].sort((a, b) => {
-      const sa = d.stats.get(a.id), sb = d.stats.get(b.id);
-      return (sb.games > 0) - (sa.games > 0) || (sb.winPct ?? 0) - (sa.winPct ?? 0) || a.name.localeCompare(b.name, 'fr');
-    });
-    body += order.map((p) => {
+    const rk = rankingBlock(false);
+    body += rk.html;
+    body += otherPlayersBlock(d, rk.rankedIds, (p) => {
       const s = d.stats.get(p.id);
-      return `<li><a class="item" href="#/player/${p.id}" style="text-decoration:none;color:inherit">${avatar(p)}
-        <span class="main"><span class="t">${esc(p.name)}</span><br>
-        <span class="s">${s.games} partie${s.games > 1 ? 's' : ''} · prises ${s.takesMade}/${s.takes} · contres ${s.coinchesWon}/${s.coinches}</span></span>
-        <span class="r">${pct(s.winPct)}<small>victoires</small></span></a></li>`;
-    }).join('');
-    body += '</ul>';
+      return `${s.games} partie${s.games > 1 ? 's' : ''} · prises ${s.takesMade}/${s.takes}`;
+    });
 
     const duos = computeDuos(d.sgames, d.shands)
       .filter((x) => x.games >= 1)
@@ -2692,17 +2804,12 @@ function tarotPlayersPage() {
   if (imp) body += `<div style="margin-top:12px">${imp}</div>`;
   if (!d.players.length) body += '<p class="muted">Aucun joueur pour l\'instant.</p>';
   else {
-    const order = [...d.players].sort((a, b) => {
-      const sa = d.tstats.get(a.id), sb = d.tstats.get(b.id);
-      return (sb.games > 0) - (sa.games > 0) || (sb.winPct ?? 0) - (sa.winPct ?? 0) || a.name.localeCompare(b.name, 'fr');
-    });
-    body += '<ul class="list" style="margin-top:14px">' + order.map((p) => {
+    const rk = rankingBlock(true);
+    body += rk.html;
+    body += otherPlayersBlock(d, rk.rankedIds, (p) => {
       const s = d.tstats.get(p.id);
-      return `<li><a class="item" href="#/player/${p.id}" style="text-decoration:none;color:inherit">${avatar(p)}
-        <span class="main"><span class="t">${esc(p.name)}</span><br>
-        <span class="s">${s.games} partie${s.games > 1 ? 's' : ''} · prises ${s.takesMade}/${s.takes} · place moy. ${num(s.avgRank, 1)}</span></span>
-        <span class="r">${pct(s.winPct)}<small>victoires</small></span></a></li>`;
-    }).join('') + '</ul>';
+      return `${s.games} partie${s.games > 1 ? 's' : ''} · prises ${s.takesMade}/${s.takes}`;
+    });
 
     // Duos à 5 : preneur + appelé
     const duos = new Map();
@@ -3052,6 +3159,7 @@ async function handle(act, el, id) {
       store.patch(id, { rules: { ...g.rules, scoring: to } });
       return afterHandChange(id, to === 'annonce' ? 'Comptage : points annonce' : 'Comptage : classique');
     }
+    case 'rank-scope': saveRankPref('scope', el.dataset.v); return render();
     case 'scoring-view': {
       ui.scoringView = el.dataset.v;
       try { localStorage.setItem('fdc:scoringView', ui.scoringView); } catch { /* rien */ }
@@ -3404,6 +3512,10 @@ document.addEventListener('input', (ev) => {
 
 document.addEventListener('change', async (ev) => {
   const el = ev.target;
+  if (el.dataset.rank) {   // classement : statistique ou minimum de parties
+    saveRankPref(el.dataset.rank, el.dataset.rank === 'min' ? Number(el.value) : el.value);
+    return render();
+  }
   if (el.dataset.themeFree) {   // couleur libre validée : on enregistre sans redessiner (le sélecteur reste stable)
     setThemePart(el.dataset.themeFree, el.value);
     const row = el.closest('.th-row');
