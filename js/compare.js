@@ -1,7 +1,7 @@
 // =====================================================================
-//  Comparaison de joueurs (2 à 4) : calculs purs, sans affichage
+//  Comparaison de joueurs (2 à 12) : calculs purs, sans affichage
 // =====================================================================
-export const COMPARE_MAX = 4;
+export const COMPARE_MAX = 12;
 
 /** Joueurs d'une partie, contrée (équipes) ou tarot (liste). */
 export const gamePlayers = (g) => (g.type === 'tarot' ? g.players : g.teams.flat());
@@ -16,23 +16,6 @@ export function gamesFor(games, ids, mode = 'common') {
     const here = gamePlayers(g);
     return mode === 'common' ? ids.every((id) => here.includes(id)) : ids.some((id) => here.includes(id));
   });
-}
-
-/**
- * Répartition des parties terminées pour l'anneau : chaque partie vaut 1, partagée entre
- * les joueurs choisis qui l'ont gagnée (deux partenaires de contrée : ½ chacun).
- * rest = parties gagnées par quelqu'un d'autre. Somme des parts + rest = total.
- * @param {string[][]} winners  gagnants de chaque partie terminée
- */
-export function winShares(winners, ids) {
-  const shares = Object.fromEntries(ids.map((id) => [id, 0]));
-  let rest = 0;
-  for (const w of winners) {
-    const mine = ids.filter((id) => w.includes(id));
-    if (!mine.length) rest++;
-    else for (const id of mine) shares[id] += 1 / mine.length;
-  }
-  return { total: winners.length, shares, rest };
 }
 
 /** Contrée, deux joueurs : bilan l'un contre l'autre et bilan en équipe. evs : [{ teams, winner }] */

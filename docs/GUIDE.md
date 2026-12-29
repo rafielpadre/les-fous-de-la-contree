@@ -114,9 +114,9 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 
 Le menu « Toutes / 3 / 5 / 10 parties min. » écarte les joueurs qui ont trop peu joué pour qu'un pourcentage veuille dire quelque chose. Sous chaque nom, l'échantillon est rappelé (« sur 12 prises »). Pour « Points manquants » et « Place moyenne », le plus petit est le meilleur. Les ex aequo partagent le même rang. Les joueurs sans valeur pour la statistique choisie restent accessibles dessous (« Autres joueurs du groupe »). Les choix sont mémorisés sur le téléphone.
 
-**Comparer des joueurs** : bouton en haut de l'onglet Joueurs, ou « Comparer » sur un profil. Choisissez de 2 à 4 joueurs, du groupe ou de tous les groupes du téléphone.
+**Comparer des joueurs** : bouton en haut de l'onglet Joueurs, ou « Comparer » sur un profil. Choisissez de 2 à 12 joueurs, du groupe ou de tous les groupes du téléphone (« Tous » les prend d'un coup, « Effacer » repart de zéro). À partir de 5, le tableau se fait glisser vers la gauche ; les noms des lignes restent visibles.
 - **Parties ensemble** (par défaut) : seulement les parties où tous les joueurs choisis étaient présents. **Toutes** : toutes les parties de chacun, utile s'ils n'ont jamais joué tous ensemble.
-- **Anneau des victoires** : chaque partie terminée vaut une part. À la contrée, si deux partenaires choisis gagnent ensemble, la part est partagée entre eux ; le gris correspond aux parties qu'aucun d'eux n'a gagnées. Exemple : 5 parties, Camille en gagne 3, Hugo 2, dont une ensemble → parts de 2,5, 1,5 et 1 en gris.
+- **Anneau du % de victoires** : chaque part est proportionnelle au % de victoires du joueur, pas à son nombre de victoires, pour ne pas avantager celui qui a joué plus de parties. Exemple : 50 %, 58 %, 61 % et 42 % (total 211) → parts de 24 %, 27 %, 29 % et 20 % de l'anneau. À côté : victoires sur parties jouées, puis le %, du meilleur au moins bon.
 - **À deux joueurs** : bilan l'un contre l'autre et bilan en équipe (au tarot : qui finit devant l'autre).
 - **Tableau** : le meilleur de chaque ligne est surligné dans sa couleur, ex aequo compris. Rien n'est surligné si tout le monde est à égalité, ni pour les lignes qui décrivent une façon de jouer (prises sur les donnes, annonce moyenne, avance sur l'annonce, bouts en prenant).
 

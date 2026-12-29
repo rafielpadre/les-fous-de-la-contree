@@ -58,8 +58,6 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 16px/1.45 var(--body);
-  min-height: 100dvh;
-  overscroll-behavior-y: none;
 }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -439,7 +437,7 @@ p { margin: 0 0 10px; }
 }
 
 /* ---------- Accueil / connexion ---------- */
-.welcome { min-height: 100dvh; display: flex; flex-direction: column; }
+.welcome { min-height: 100%; display: flex; flex-direction: column; }
 .welcome .top { padding: calc(40px + var(--safe-t)) 24px 36px; }
 .logo { font: 900 46px/.95 var(--display); font-stretch: 120%; letter-spacing: -.02em; margin: 0; }
 .logo small { display: block; font-size: 22px; font-stretch: 100%; letter-spacing: 0; opacity: .85; margin-bottom: 6px; }
@@ -937,18 +935,25 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
 .cmp-win li { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .cmp-win li i { flex: none; width: 11px; height: 11px; border-radius: 50%; }
 .cmp-win li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmp-win li.top span { font-weight: 700; }
-.cmp-win li em { font-style: normal; color: var(--muted); min-width: 46px; text-align: right; font-size: 14px; }
-.cmp-win li.rest span { color: var(--muted); }
+.cmp-win li em { font-style: normal; color: var(--muted); font-size: 13px; }
+.cmp-win li b { min-width: 48px; text-align: right; }
 .cmp-wrap { padding: 0; overflow: hidden; margin-top: 14px; }
-.cmp { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cmp-scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.cmp { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.cmp.wide { width: max(100%, calc(104px + var(--n) * 74px)); }
+/* Première colonne toujours visible quand on fait glisser le tableau */
+.cmp thead td, .cmp tbody th { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.cmp .sec th > span { position: sticky; left: 14px; display: inline-block; }
+.cmp.wide thead td { width: 104px; }
+.cmp.wide tr:not(.sec) > :first-child { border-right: 1px solid var(--line); }
 .cmp thead td { width: 34%; }
 .cmp.n4 thead td { width: 27%; }
 .cmp thead th { padding: 14px 3px 10px; font-size: 13.5px; font-weight: 700; }
 .cmp thead .av { --s: 42px; margin: 0 auto 6px; box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--k); }
 .cmp.n4 thead .av { --s: 36px; }
-.cmp thead span:last-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cmp tbody tr { border-top: 1px solid var(--line); }
+.cmp thead th { vertical-align: top; }
+.cmp thead span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
+.cmp tbody tr > * { border-top: 1px solid var(--line); }
 .cmp tbody th { text-align: left; font-weight: 400; font-size: 13.5px; line-height: 1.25; padding: 9px 4px 9px 14px; color: var(--ink-2); overflow-wrap: break-word; hyphens: auto; }
 .cmp.n4 tbody th { font-size: 12.5px; padding-left: 10px; }
 .cmp tbody td { text-align: center; font-weight: 700; font-size: 15.5px; line-height: 1.2; padding: 9px 2px; font-variant-numeric: tabular-nums; }
@@ -963,5 +968,17 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
   .cmp-ring { width: 92px; }
   .cmp-ring b { font-size: 22px; }
   .cmp-win li { font-size: 14px; gap: 6px; }
-  .cmp-win li em { min-width: 42px; font-size: 13px; }
+  .cmp-win li b { min-width: 44px; }
 }
+
+.cmp.wide tbody th { font-size: 12.5px; padding-left: 12px; }
+.cmp-h { display: flex; align-items: baseline; gap: 16px; }
+.cmp-h h2 { flex: 1; }
+a.btn { text-decoration: none; }
+
+/* ---------- Cadre fixe : seul #view défile ---------- */
+html, body { height: 100%; overflow: hidden; }
+#app { position: fixed; inset: 0; }
+#view { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: none; -webkit-overflow-scrolling: touch; }
+.tabs, .fab-wrap { position: absolute; }
+.sheet-body { overscroll-behavior: contain; }

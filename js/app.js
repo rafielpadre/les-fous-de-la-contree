@@ -6,7 +6,7 @@ import {
   SUITS, NUMERIC_BIDS, DEFAULT_RULES, scoreHand, gameTotals, bidLabel, explain, teamOf,
 } from './scoring.js';
 import { computeStats, computeDuos, gameStats, handsByGame, timeline, TIMELINE_STATS } from './stats.js';
-import { COMPARE_MAX, gamesFor, winShares, duel, ahead, bestColumns } from './compare.js';
+import { COMPARE_MAX, gamesFor, duel, ahead, bestColumns } from './compare.js';
 import { lineChart, multiLineChart, bindMultiLine } from './charts.js';
 import { fileToAvatar } from './photo.js';
 import { toCsv, download } from './csv.js';
@@ -18,9 +18,33 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 37;   // doit correspondre à 'fdc-v37' dans sw.js
-const APP_VERSION = `${APP_BUILD} — comparer des joueurs`;
+const APP_BUILD = 38;   // doit correspondre à 'fdc-v38' dans sw.js
+const APP_VERSION = `${APP_BUILD} — comparer jusqu'à 12 joueurs`;
 const app = document.getElementById('app');
+// Cadre fixe : #view défile (bandeau + contenu), #chrome reste en place (bouton du bas + barre d'onglets).
+// La page elle-même ne défile jamais : sur iPhone, les éléments « fixed » d'une page qui défile
+// peuvent se décrocher et rester au milieu de l'écran.
+app.innerHTML = '<div id="view"></div><div id="chrome"></div>';
+const view = document.getElementById('view');
+const chrome = document.getElementById('chrome');
+const CHROME = '<!--chrome-->';
+/** Affiche une page en gardant la position de défilement (y compris celle du tableau Comparer). */
+function show(html) {
+  const [content, fixed = ''] = html.split(CHROME);
+  const left = view.querySelector('.cmp-scroll')?.scrollLeft || 0;
+  view.innerHTML = content;
+  chrome.innerHTML = fixed;
+  const wide = left && view.querySelector('.cmp-scroll');
+  if (wide) wide.scrollLeft = left;
+}
+const toTop = () => { view.scrollTop = 0; };
+// Le clavier de l'iPhone peut décaler toute la page : on la remet en place quand il se ferme.
+function unshift() {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+  if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+}
+document.addEventListener('focusout', () => setTimeout(unshift, 60));
+window.visualViewport?.addEventListener('resize', () => setTimeout(unshift, 60));
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
 
@@ -239,7 +263,7 @@ const EMBED = !!window.CONTREE_ARTIFACT;
 let memHash = '#/';
 const currentHash = () => (EMBED ? memHash : location.hash);
 function go(h) {
-  if (EMBED) { memHash = h || '#/'; render(); window.scrollTo(0, 0); } else location.hash = h;
+  if (EMBED) { memHash = h || '#/'; render(); toTop(); } else location.hash = h;
 }
 if (EMBED) {
   document.addEventListener('click', (ev) => {
@@ -257,7 +281,7 @@ function route() {
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#join=')) return handleJoinLink();
   render();
-  window.scrollTo(0, 0);
+  toTop();
 });
 
 // ------------------------------------------------------------ rendu
@@ -265,13 +289,13 @@ function render() {
   const st = store.getState();
   if (!st.group) {
     setMetaTheme(BRAND_GREEN);
-    app.innerHTML = welcomePage();
+    show(welcomePage());
     return;
   }
   const r = route();
   if (ui.launch || r.name === 'start') {
     setMetaTheme(BRAND_GREEN);
-    app.innerHTML = launchPage();
+    show(launchPage());
     store.setPolling(false);
     return;
   }
@@ -296,7 +320,7 @@ function render() {
     case 'settings': page = settingsPage(r.id); break;
     default: page = ui.kind === 'tarot' ? tarotHomePage() : homePage();
   }
-  app.innerHTML = page;
+  show(page);
   if (r.name === 'charts' && ui.chartModel) bindMultiLine(document.querySelector('.chart-card'), ui.chartModel);
   for (const [sel, model] of ui.bindQueue) {
     const el = document.querySelector(sel);
@@ -328,7 +352,7 @@ function shell(title, body, { back = null, fab = '', active = '', groupSwitch = 
       <h1>${title}</h1>
       ${syncBadge()}
     </header>
-    <main>${body}</main>
+    <main>${body}</main>${CHROME}
     ${fab ? `<div class="fab-wrap">${fab}</div>` : ''}
     <nav class="tabs five" aria-label="Navigation">
       ${tab('#/', TAB_ICONS.home, 'Parties', 'home')}
@@ -613,7 +637,7 @@ function leaveLaunch() {
   ui.chartSel = null;
   if (currentHash() === '#/' || currentHash() === '' || route().name === 'start') { if (!EMBED) history.replaceState(null, '', '#/'); else memHash = '#/'; }
   render();
-  window.scrollTo(0, 0);
+  toTop();
 }
 
 function welcomePage() {
@@ -1051,21 +1075,25 @@ function setCompareScope(scope) {
   ui.cmp.scope = scope;
 }
 
-/** Anneau des victoires : une part par joueur, gris pour les parties gagnées par d'autres. */
-function winRing({ total, shares, rest }, cols) {
+// 8 couleurs des courbes, puis 4 de plus (les noms et photos restent affichés partout)
+const COMPARE_COLORS = [...SERIES_COLORS, '#0f8fa8', '#8a5a2b', '#a3278f', '#6b7685'];
+
+/** Anneau : une part par joueur, proportionnelle à son % de victoires. */
+function winRing(list, total) {
   const R = 42, C = 2 * Math.PI * R;
-  const parts = [...cols.map((c) => ({ v: shares[c.id], color: c.color })), { v: rest, color: 'var(--line)' }].filter((x) => x.v > 0);
+  const parts = list.filter((x) => x.pct > 0);
+  const sum = parts.reduce((t, x) => t + x.pct, 0);
   const gap = parts.length > 1 ? 2.5 : 0;
   let at = 0;
   const arcs = parts.map((x) => {
-    const len = (x.v / total) * C;
+    const len = (x.pct / sum) * C;
     const arc = `<circle cx="50" cy="50" r="${R}" fill="none" stroke="${x.color}" stroke-width="11"
       stroke-dasharray="${Math.max(0.5, len - gap)} ${C}" stroke-dashoffset="${-(at + gap / 2)}" transform="rotate(-90 50 50)"/>`;
     at += len;
     return arc;
   }).join('');
   return `<div class="cmp-ring"><svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="11" opacity=".45"/>${total ? arcs : ''}</svg>
+      <circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="11" opacity=".45"/>${arcs}</svg>
     <div><b>${total}</b><span>partie${total > 1 ? 's' : ''}</span></div></div>`;
 }
 
@@ -1076,7 +1104,7 @@ function comparePage() {
   ui.cmp.sel = ui.cmp.sel.filter((x) => src.byId[x.id]);
   const sel = [...ui.cmp.sel].sort((a, b) => a.slot - b.slot);
   const ids = sel.map((x) => x.id);
-  const cols = sel.map(({ id, slot }) => ({ id, p: src.byId[id], color: SERIES_COLORS[slot] }));
+  const cols = sel.map(({ id, slot }) => ({ id, p: src.byId[id], color: COMPARE_COLORS[slot] }));
   const multi = store.listGroups().length > 1;
 
   // Homonymes non reliés : on précise le groupe
@@ -1088,7 +1116,8 @@ function comparePage() {
     ${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
   let body = kindSwitch() + scoringSwitch();
   if (multi) body += sw('cmp-scope', scope, [['group', 'Ce groupe'], ['all', 'Tous mes groupes']], 'Joueurs proposés');
-  body += `<h2>Joueurs <span class="small muted" style="font:400 14px var(--body)">${sel.length}/${COMPARE_MAX}</span></h2>
+  body += `<div class="cmp-h"><h2>Joueurs <span class="small muted" style="font:400 14px var(--body)">${sel.length}/${COMPARE_MAX}</span></h2>
+      ${sel.length ? '<button class="link" data-act="cmp-none">Effacer</button>' : ''}<button class="link" data-act="cmp-all">Tous</button></div>
     <div class="chips" role="group" aria-label="Joueurs à comparer">${src.players.map((p) => {
       const on = cols.find((c) => c.id === p.id);
       return `<button class="pchip" data-act="cmp-player" data-v="${p.id}" aria-pressed="${!!on}" style="${on ? `--k:${on.color}` : ''}">
@@ -1118,8 +1147,6 @@ function comparePage() {
 
   // Victoires
   const evs = (tarot ? src.tevaluated.filter((e) => e.finished) : src.evaluated.filter((e) => e.winner !== null)).filter((e) => gids.has(e.game.id));
-  const ring = winShares(evs.map((e) => (tarot ? e.game.players.filter((id) => e.rank[id] === 1) : e.game.teams[e.winner])), ids);
-  const topWin = bestColumns(S.map((s) => s.winPct), 1, pct);
   const live = games.length - evs.length;
   const notes = [];
   if (sel.length === 2 && evs.length) {
@@ -1134,11 +1161,12 @@ function comparePage() {
       if (x.together) notes.push(`<b>En équipe :</b> ${x.togetherWon} victoire${x.togetherWon > 1 ? 's' : ''} sur ${x.together}.`);
     }
   }
-  if (!tarot && evs.length) notes.push('Dans l\'anneau, une victoire de deux partenaires choisis est partagée entre eux.');
+  if (evs.length) notes.push('Chaque part de l\'anneau suit le % de victoires du joueur.');
   if (live) notes.push(`${live} partie${live > 1 ? 's' : ''} en cours : ${live > 1 ? 'leurs' : 'ses'} donnes comptent dans le tableau, pas encore dans les victoires.`);
-  body += `<div class="panel"><h3 class="cmp-t">Victoires</h3><div class="cmp-win">${winRing(ring, cols)}
-      <ul>${cols.map((c, i) => `<li class="${topWin[i] ? 'top' : ''}"><i style="background:${c.color}"></i><span>${esc(c.p.name)}</span><b>${S[i].wins}</b><em>${pct(S[i].winPct)}</em></li>`).join('')}
-      ${ring.rest ? `<li class="rest"><i style="background:var(--line)"></i><span>${tarot ? 'Autres' : 'Aucun d\'eux'}</span><b>${ring.rest}</b><em></em></li>` : ''}</ul></div>
+  const wins = cols.map((c, i) => ({ ...c, pct: S[i].winPct, wins: S[i].wins, games: S[i].games }))
+    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.games - a.games);
+  body += `<div class="panel"><h3 class="cmp-t">% de victoires</h3><div class="cmp-win">${winRing(wins, evs.length)}
+      <ul>${wins.map((w) => `<li><i style="background:${w.color}"></i><span>${esc(w.p.name)}</span><em>${frac(w.wins, w.games)}</em><b>${pct(w.pct)}</b></li>`).join('')}</ul></div>
     ${notes.map((n) => `<p class="small muted" style="margin:10px 0 0">${n}</p>`).join('')}</div>`;
 
   // Tableau
@@ -1151,15 +1179,15 @@ function comparePage() {
       return `<td class="${best[i] ? 'best' : ''}" style="--k:${cols[i].color}">${fmt(v)}${sub ? `<small>${sub}</small>` : ''}</td>`;
     }).join('')}</tr>`;
   };
-  body += `<div class="panel cmp-wrap"><table class="cmp n${sel.length}">
+  body += `<div class="panel cmp-wrap"><div class="cmp-scroll"><table class="cmp ${sel.length > 4 ? 'wide' : `n${sel.length}`}" style="--n:${sel.length}">
     <thead><tr><td></td>${cols.map((c) => `<th scope="col" style="--k:${c.color}">${avatar(c.p)}<span>${esc(c.p.name)}</span></th>`).join('')}</tr></thead>
     ${(tarot ? COMPARE_ROWS_T : COMPARE_ROWS_C).map(([title, rows]) => {
       // Une ligne sans aucune valeur (jamais de contre, jamais appelé…) n'apporte rien
       const shown = rows.filter((r) => S.some((s) => r.get(s) != null));
-      return shown.length ? `<tbody><tr class="sec"><th colspan="${sel.length + 1}" scope="colgroup">${title}</th></tr>${shown.map(row).join('')}</tbody>` : '';
+      return shown.length ? `<tbody><tr class="sec"><th colspan="${sel.length + 1}" scope="colgroup"><span>${title}</span></th></tr>${shown.map(row).join('')}</tbody>` : '';
     }).join('')}
-  </table></div>
-  <p class="small muted" style="margin-top:10px">Le meilleur de chaque ligne est surligné. ${tarot ? 'Prises et bouts décrivent' : "Prises, annonce moyenne et avance décrivent"} une façon de jouer : pas de meilleur.</p>`;
+  </table></div></div>
+  <p class="small muted" style="margin-top:10px">${sel.length > 4 ? 'Faites glisser le tableau vers la gauche pour voir tous les joueurs. ' : ''}Le meilleur de chaque ligne est surligné. ${tarot ? 'Prises et bouts décrivent' : "Prises, annonce moyenne et avance décrivent"} une façon de jouer : pas de meilleur.</p>`;
   return shell('Comparer', body, { back: '#/players', active: 'players' });
 }
 
@@ -2016,7 +2044,6 @@ function openSheet(kind, draft = {}, extra = {}) {
 function closeSheet() {
   ui.sheet = null;
   sheetRoot.innerHTML = '';
-  document.body.style.overflow = '';
 }
 function renderSheet(opening = false) {
   if (!ui.sheet) return closeSheet();
@@ -2028,7 +2055,6 @@ function renderSheet(opening = false) {
   // Saisie d'une donne / nouvelle partie : couleurs des équipes de la partie
   const tv = kind === 'hand' || kind === 'target' ? teamVars(ui.sheet.game) : kind === 'newGame' ? teamVars(ui.sheet.draft) : '';
   sheetRoot.innerHTML = `<div class="scrim ${opening ? 'in' : ''}" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" style="${tv}">${html}</div></div>`;
-  document.body.style.overflow = 'hidden';
   const body = sheetRoot.querySelector('.sheet-body');
   if (body) body.scrollTop = prevScroll;
 }
@@ -3502,7 +3528,7 @@ async function handle(act, el, id) {
       closeSheet();
       ui.launch = true;
       render();
-      return window.scrollTo(0, 0);
+      return toTop();
     case 'switch-group':
       closeSheet();
       ui.chartSel = null;
@@ -3535,6 +3561,17 @@ async function handle(act, el, id) {
     }
     case 'cmp-from': ui.cmp = { ...ui.cmp, scope: 'group', sel: [{ id, slot: 0 }] }; return go('#/compare');
     case 'cmp-scope': setCompareScope(el.dataset.v); return render();
+    case 'cmp-none': ui.cmp.sel = []; return render();
+    case 'cmp-all': {   // tous ceux qui ont joué à ce jeu (les plus assidus d'abord s'il y en a trop)
+      const src = compareSource();
+      const st = ui.kind === 'tarot' ? src.tstats : src.stats;
+      const all = src.players.filter((p) => st.get(p.id).handsDealt > 0)
+        .sort((a, b) => st.get(b.id).games - st.get(a.id).games);
+      if (all.length > COMPARE_MAX) toast(`Les ${COMPARE_MAX} joueurs qui ont le plus joué`);
+      ui.cmp.sel = all.slice(0, COMPARE_MAX).map((p, slot) => ({ id: p.id, slot }));
+      ui.cmp.mode = 'any';   // ils n'ont presque jamais joué tous ensemble
+      return render();
+    }
     case 'cmp-mode': ui.cmp.mode = el.dataset.v; return render();
     case 'cmp-player': {
       const pid = el.dataset.v;
@@ -3543,7 +3580,7 @@ async function handle(act, el, id) {
       else {
         if (ui.cmp.sel.length >= COMPARE_MAX) return toast(`${COMPARE_MAX} joueurs au maximum : retirez-en un d'abord`);
         const used = new Set(ui.cmp.sel.map((x) => x.slot));
-        ui.cmp.sel.push({ id: pid, slot: [0, 1, 2, 3].find((k) => !used.has(k)) });
+        ui.cmp.sel.push({ id: pid, slot: COMPARE_COLORS.findIndex((_, k) => !used.has(k)) });
       }
       return render();
     }
