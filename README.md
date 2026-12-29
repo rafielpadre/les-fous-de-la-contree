@@ -48,6 +48,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 - **Stats d'une partie** : touchez un joueur pendant la partie pour voir sa fiche détaillée sur cette partie seulement, ou basculez sur sa carrière.
 - **Classement** au choix de la statistique, dans un groupe ou sur **tous les groupes du téléphone** (fiches reliées fusionnées), avec un minimum de parties.
 - **Comparer 2 à 12 joueurs** côte à côte, sur les parties jouées ensemble ou toutes : anneau du % de victoires, bilan l'un contre l'autre, tableau avec le meilleur de chaque ligne surligné.
+- **Stats des duos** à la contrée : une fiche par paire de partenaires (qui apporte quoi, bilan contre chaque duo), et comparaison des duos entre eux.
 - **Graphes** : choisissez une statistique et les joueurs à comparer, et suivez leur évolution partie après partie. Pendant une partie, une courbe par joueur se met à jour à chaque donne.
 - **Export CSV** des statistiques et de toutes les donnes, pour Excel.
 

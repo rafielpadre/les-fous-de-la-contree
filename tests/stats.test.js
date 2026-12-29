@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStats, computeDuos, gameStats } from '../js/stats.js';
+import { computeStats, computeDuos, gameStats, asDuos, pairId } from '../js/stats.js';
 
 const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id }));
 const rules = { target: 300 };
@@ -171,4 +171,28 @@ test('points faits : belote comprise, plafonnés à 160 (capot)', () => {
   assert.deepEqual([a.avgPointsMade, a.avgMargin], [160, 20]);
   a = run({ bid: 140, attackPoints: 115, beloteBy: 'a' });          // chuté : 115 + 20 = 135 → manque 5
   assert.equal(a.avgMiss, 5);
+});
+
+test('duos : mêmes stats que les joueurs, chaque prise comptée une fois', () => {
+  const gs = [
+    { id: 'g', teams: [['b', 'a'], ['c', 'd']], rules: { target: 300 }, startedAt: 1 },
+    { id: 'x', teams: [['a', 'c'], ['b', 'd']], rules: { target: 9999 }, startedAt: 2 },
+  ];
+  const hs = [
+    { gameId: 'g', idx: 0, taker: 'a', bid: 100, suit: 'H', attackPoints: 130 },                 // a seul, réussi (+30)
+    { gameId: 'g', idx: 1, taker: 'b', shared: true, bid: 120, suit: 'S', attackPoints: 100 },   // les deux, chuté de 20
+    { gameId: 'g', idx: 2, taker: 'c', bid: 90, suit: 'S', attackPoints: 60, coincheBy: 'b', beloteBy: 'a' },   // contré par b, chute
+    { gameId: 'x', idx: 0, taker: 'a', bid: 80, suit: 'S', attackPoints: 90 },                   // autre duo
+  ];
+  const { games: g2, hands: h2, ids } = asDuos(gs, hs);
+  assert.deepEqual([...ids].sort(), ['a~b', 'a~c', 'b~d', 'c~d']);
+  const S = computeStats(ids.map((id) => ({ id })), g2, h2);
+  const ab = S.get(pairId(['b', 'a']));
+  assert.deepEqual([ab.games, ab.wins, ab.handsDealt, ab.takes, ab.takesMade], [1, 1, 3, 2, 1]);
+  assert.deepEqual([ab.soloTakes, ab.soloMade, ab.sharedTakes, ab.sharedMade], [1, 1, 1, 0]);
+  assert.deepEqual([ab.avgBid, ab.avgMargin, ab.avgMiss], [110, 30, 20]);
+  assert.deepEqual([ab.coinchesWon, ab.defensesWon, ab.belotes], [1, 1, 1]);
+  assert.deepEqual(ab.opponents, { 'c~d': { games: 1, wins: 1 } });
+  // mêmes victoires que le calcul existant des meilleurs duos
+  for (const d of computeDuos(gs, hs)) assert.equal(S.get(pairId(d.ids)).winPct, d.winPct);
 });

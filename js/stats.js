@@ -235,6 +235,31 @@ export function computeDuos(games, hands) {
   return [...duos.values()].map((d) => ({ ...d, winPct: pct(d.wins, d.games) }));
 }
 
+/** Identifiant d'un duo : les deux joueurs, toujours dans le même ordre. */
+export const pairId = (team) => [...team].sort().join('~');
+export const pairIds = (id) => id.split('~');
+
+/**
+ * Réécrit parties et donnes en remplaçant chaque équipe par un seul « joueur », le duo.
+ * computeStats donne alors les stats des duos avec les mêmes règles que pour les joueurs :
+ * une prise compte une fois pour le duo, que l'un ou les deux partenaires aient annoncé.
+ */
+export function asDuos(games, hands) {
+  const map = new Map();
+  const ids = new Set();
+  const g2 = games.map((g) => {
+    const duos = g.teams.map(pairId);
+    duos.forEach((d) => ids.add(d));
+    map.set(g.id, (pid) => (pid ? duos[g.teams.findIndex((t) => t.includes(pid))] ?? null : pid));
+    return { ...g, teams: duos.map((d) => [d]) };
+  });
+  const h2 = hands.filter((h) => map.has(h.gameId)).map((h) => {
+    const D = map.get(h.gameId);
+    return { ...h, taker: D(h.taker), coincheBy: D(h.coincheBy), surcoincheBy: D(h.surcoincheBy), beloteBy: D(h.beloteBy) };
+  });
+  return { games: g2, hands: h2, ids: [...ids] };
+}
+
 /** Statistiques d'une partie en cours, joueur par joueur. */
 export function gameStats(game, hands) {
   const out = {};

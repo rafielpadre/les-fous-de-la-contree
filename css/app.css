@@ -962,7 +962,7 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
 .cmp thead .av { --s: 42px; margin: 0 auto 6px; box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--k); }
 .cmp.n4 thead .av { --s: 36px; }
 .cmp thead th { vertical-align: top; }
-.cmp thead span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
+.cmp thead .nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
 .cmp tbody tr > * { border-top: 1px solid var(--line); }
 .cmp tbody th { text-align: left; font-weight: 400; font-size: 13.5px; line-height: 1.25; padding: 9px 4px 9px 14px; color: var(--ink-2); overflow-wrap: break-word; hyphens: auto; }
 .cmp.n4 tbody th { font-size: 12.5px; padding-left: 10px; }
@@ -1073,3 +1073,22 @@ html[data-style="tableau"] .topbar h1 { font-size: 26px; }
 html[data-style="tableau"] .btn { font: 700 19px/1 var(--display); }
 html[data-style="tableau"] .kind-switch :is(button, a) { font-size: 17px; border-radius: 2px; }
 html[data-style="tableau"] .mode-switch button { font-size: 14.5px; }
+
+/* Duos */
+.av.m { --s: 56px; }
+.duo-hero .av-pair .av + .av { margin-left: -18px; }
+.duo-hero h2 { font-size: 24px; }
+.cmp thead a { color: inherit; text-decoration: none; display: block; }
+.cmp.duos thead .av-pair { justify-content: center; margin-bottom: 8px; }
+.cmp.duos thead .av { --s: 32px; margin-bottom: 0; box-shadow: 0 0 0 2px var(--card); }
+.cmp.duos thead .nm { font-size: 12px; -webkit-line-clamp: 3; border-top: 4px solid var(--k); border-radius: 2px; padding-top: 5px; margin: 0 5px; }
+.cmp.duos.wide { width: max(100%, calc(104px + var(--n) * 88px)); }
+.pchip .av-pair .av { --s: 28px; }
+.pchip .av-pair .av + .av { margin-left: -9px; }
+.chips.duos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chips.duos .pchip { border-radius: var(--r-md); padding: 5px 8px 5px 5px; font-size: 13px; line-height: 1.2; text-align: left; min-width: 0; }
+.chips.duos .pchip .av-pair { flex: none; }
+.chips.duos .pchip > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.cmp-h { margin-top: 24px; }
+.item .av.s { color: #fff; font: 800 calc(var(--s) * .38)/1 var(--display); }
+.kpi .v { white-space: nowrap; font-size: clamp(19px, 5.8vw, 24px); }
