@@ -954,10 +954,10 @@ main { padding-bottom: calc(170px + var(--safe-b)); }
 /* Première colonne toujours visible quand on fait glisser le tableau */
 .cmp thead td, .cmp tbody th { position: sticky; left: 0; z-index: 1; background: var(--card); }
 .cmp .sec th > span { position: sticky; left: 14px; display: inline-block; }
-.cmp.wide thead td { width: 104px; }
+.cmp.wide col.lab { width: 104px; }
 .cmp.wide tr:not(.sec) > :first-child { border-right: 1px solid var(--line); }
-.cmp thead td { width: 34%; }
-.cmp.n4 thead td { width: 27%; }
+.cmp col.lab { width: 34%; }
+.cmp.n4 col.lab { width: 27%; }
 .cmp thead th { padding: 14px 3px 10px; font-size: 13.5px; font-weight: 700; }
 .cmp thead .av { --s: 42px; margin: 0 auto 6px; box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--k); }
 .cmp.n4 thead .av { --s: 36px; }
@@ -1092,3 +1092,9 @@ html[data-style="tableau"] .mode-switch button { font-size: 14.5px; }
 .cmp-h { margin-top: 24px; }
 .item .av.s { color: #fff; font: 800 calc(var(--s) * .38)/1 var(--display); }
 .kpi .v { white-space: nowrap; font-size: clamp(19px, 5.8vw, 24px); }
+
+/* En-tête du tableau (noms) figé sous le bandeau pendant qu'on descend dans les stats */
+.cmp-wrap { overflow: visible; overflow: clip; }
+.cmp-head { position: sticky; top: var(--top-h, 0px); z-index: 3; overflow: hidden; background: var(--card); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .35); }
+.cmp thead th { padding: 11px 3px 8px; }
+.cmp thead .av { --s: 36px; }

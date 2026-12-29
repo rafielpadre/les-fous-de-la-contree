@@ -18,8 +18,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 40;   // doit correspondre à 'fdc-v40' dans sw.js
-const APP_VERSION = `${APP_BUILD} — stats des duos`;
+const APP_BUILD = 41;   // doit correspondre à 'fdc-v41' dans sw.js
+const APP_VERSION = `${APP_BUILD} — noms figés dans Comparer`;
 const app = document.getElementById('app');
 // Cadre fixe : #view défile (bandeau + contenu), #chrome reste en place (bouton du bas + barre d'onglets).
 // La page elle-même ne défile jamais : sur iPhone, les éléments « fixed » d'une page qui défile
@@ -36,7 +36,19 @@ function show(html) {
   chrome.innerHTML = fixed;
   const wide = left && view.querySelector('.cmp-scroll');
   if (wide) wide.scrollLeft = left;
+  measureTop();
 }
+/** Hauteur du bandeau, sous lequel se fige l'en-tête du tableau Comparer. */
+function measureTop() {
+  view.style.setProperty('--top-h', `${view.querySelector('.topbar')?.offsetHeight || 0}px`);
+}
+window.addEventListener('resize', measureTop);
+document.fonts?.ready.then(measureTop);
+// L'en-tête figé (noms des joueurs) suit le tableau quand on le fait glisser sur le côté
+document.addEventListener('scroll', (ev) => {
+  if (!ev.target.classList?.contains('cmp-scroll')) return;
+  ev.target.parentElement.querySelector('.cmp-head').scrollLeft = ev.target.scrollLeft;
+}, { capture: true, passive: true });
 const toTop = () => { view.scrollTop = 0; };
 // Le clavier de l'iPhone peut décaler toute la page : on la remet en place quand il se ferme.
 function unshift() {
@@ -453,7 +465,7 @@ function onSwipe(el, dir, then) {
   el.addEventListener('touchstart', (ev) => {
     const t = ev.touches[0];
     // pas sur ce qui se fait déjà glisser : tableau, courbes, curseurs
-    from = ev.touches.length === 1 && !ev.target.closest('.cmp-scroll, .mchart, input, select') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+    from = ev.touches.length === 1 && !ev.target.closest('.cmp-scroll, .cmp-head, .mchart, input, select') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
   }, { passive: true });
   el.addEventListener('touchend', (ev) => {
     if (!from) return;
@@ -1300,8 +1312,12 @@ function statTable(cols, S, sections, src, { duo = false, all = false } = {}) {
     const inner = `${who(c.p, src)}<span class="nm">${esc(c.p.name)}</span>`;
     return duo ? `<a href="${duoHref(c.id, all)}">${inner}</a>` : inner;
   };
-  return `<div class="panel cmp-wrap"><div class="cmp-scroll"><table class="cmp ${duo ? 'duos ' : ''}${cols.length > (duo ? 3 : 4) ? 'wide' : `n${cols.length}`}" style="--n:${cols.length}">
-    <thead><tr><td></td>${cols.map((c) => `<th scope="col" style="--k:${c.color}">${head(c)}</th>`).join('')}</tr></thead>
+  // Deux tableaux aux colonnes identiques : l'en-tête reste figé sous le bandeau pendant qu'on descend
+  const cls = `cmp ${duo ? 'duos ' : ''}${cols.length > (duo ? 3 : 4) ? 'wide' : `n${cols.length}`}`;
+  const colgroup = `<colgroup><col class="lab">${'<col>'.repeat(cols.length)}</colgroup>`;
+  return `<div class="panel cmp-wrap"><div class="cmp-head"><table class="${cls}" style="--n:${cols.length}">${colgroup}
+    <thead><tr><td></td>${cols.map((c) => `<th scope="col" style="--k:${c.color}">${head(c)}</th>`).join('')}</tr></thead></table></div>
+  <div class="cmp-scroll"><table class="${cls}" style="--n:${cols.length}">${colgroup}
     ${sections.map(([title, rows]) => {
       // Une ligne sans aucune valeur (jamais de contre, jamais appelé…) n'apporte rien
       const shown = rows.filter((r) => S.some((s) => r.get(s) != null));
