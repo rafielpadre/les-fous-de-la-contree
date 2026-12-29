@@ -6,6 +6,7 @@ import {
   SUITS, NUMERIC_BIDS, DEFAULT_RULES, scoreHand, gameTotals, bidLabel, explain, teamOf,
 } from './scoring.js';
 import { computeStats, computeDuos, gameStats, handsByGame, timeline, TIMELINE_STATS } from './stats.js';
+import { COMPARE_MAX, gamesFor, winShares, duel, ahead, bestColumns } from './compare.js';
 import { lineChart, multiLineChart, bindMultiLine } from './charts.js';
 import { fileToAvatar } from './photo.js';
 import { toCsv, download } from './csv.js';
@@ -17,8 +18,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 36;   // doit correspondre à 'fdc-v36' dans sw.js
-const APP_VERSION = `${APP_BUILD} — classement par statistique`;
+const APP_BUILD = 37;   // doit correspondre à 'fdc-v37' dans sw.js
+const APP_VERSION = `${APP_BUILD} — comparer des joueurs`;
 const app = document.getElementById('app');
 const sheetRoot = document.getElementById('sheet');
 const overlayRoot = document.getElementById('overlay');
@@ -192,6 +193,7 @@ const ui = {
   chartStat: 'winPct',  // statistique affichée dans Graphiques
   chartSel: null,       // [{ id, slot }] joueurs choisis, slot = couleur attribuée
   chartModel: null,
+  cmp: { sel: [], scope: 'group', mode: 'common' },   // Comparer : [{ id, slot }], portée, parties comptées
   tchartStat: 'winPct', // statistique affichée dans Graphiques (tarot)
   pchartC: 'winPct',    // statistique du graphique d'un profil (contrée)
   pchartT: 'winPct',    // … (tarot)
@@ -290,6 +292,7 @@ function render() {
     case 'gplayer': page = gamePlayerPage(r.id, r.id2); break;
     case 'history': page = historyPage(); break;
     case 'charts': page = chartsPage(); break;
+    case 'compare': page = comparePage(); break;
     case 'settings': page = settingsPage(r.id); break;
     default: page = ui.kind === 'tarot' ? tarotHomePage() : homePage();
   }
@@ -898,7 +901,7 @@ function fmtRank(v, fmt) {
   if (fmt === 'pct') return pct(v);
   if (fmt === 'int') return String(v);
   if (fmt === 'signed') return `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v))}`;
-  return num(v, v < 10 ? 1 : 0);
+  return num(v, Math.abs(v) < 10 ? 1 : 0);
 }
 
 /**
@@ -967,6 +970,199 @@ function otherPlayersBlock(d, rankedIds, line) {
       <span class="main"><span class="t">${esc(p.name)}</span><br><span class="s">${line(p)}</span></span></a></li>`).join('')}</ul>`;
 }
 
+// ============================================================ COMPARER DES JOUEURS
+// Lignes du tableau. dir : 1 = le plus grand est surligné, −1 = le plus petit,
+// 0 = façon de jouer, ni mieux ni moins bien. sub(s) : rappel des nombres sous un pourcentage.
+const frac = (a, b) => (b ? `${a}/${b}` : '');
+const COMPARE_ROWS_C = [
+  ['Parties', [
+    { label: '% de victoires', get: (s) => s.winPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.wins, s.games) },
+    { label: 'Meilleure série', get: (s) => (s.games ? s.bestStreak : null), fmt: 'int', dir: 1 },
+  ]],
+  ['Quand il prend', [
+    { label: 'Prises sur les donnes', get: (s) => s.takeRate, fmt: 'pct', dir: 0, sub: (s) => frac(s.takes, s.handsDealt) },
+    { label: 'Prises réussies', get: (s) => s.takeMadePct, fmt: 'pct', dir: 1, sub: (s) => frac(s.takesMade, s.takes) },
+    { label: 'En solo', get: (s) => s.soloPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.soloMade, s.soloTakes) },
+    { label: 'Partagées', get: (s) => s.sharedPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.sharedMade, s.sharedTakes) },
+    { label: 'Annonce moyenne', get: (s) => s.avgBid, fmt: 'num', dir: 0 },
+    { label: 'Points faits (réussis)', get: (s) => s.avgPointsMade, fmt: 'num', dir: 1 },
+    { label: "Avance sur l'annonce", get: (s) => s.avgMargin, fmt: 'signed', dir: 0 },
+    { label: 'Points manquants (chutés)', get: (s) => s.avgMiss, fmt: 'num', dir: -1 },
+  ]],
+  ['Contres et défense', [
+    { label: 'Contres réussis', get: (s) => s.coinchePct, fmt: 'pct', dir: 1, sub: (s) => frac(s.coinchesWon, s.coinches) },
+    { label: 'Chutes infligées', get: (s) => s.defensePct, fmt: 'pct', dir: 1, sub: (s) => frac(s.defensesWon, s.defenses) },
+  ]],
+  ['Exploits', [
+    { label: 'Capots', get: (s) => s.capots, fmt: 'int', dir: 1 },
+    { label: 'Générales', get: (s) => s.generales, fmt: 'int', dir: 1 },
+    { label: 'Belotes', get: (s) => s.belotes, fmt: 'int', dir: 1 },
+  ]],
+];
+const COMPARE_ROWS_T = [
+  ['Parties', [
+    { label: '% de victoires', get: (s) => s.winPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.wins, s.games) },
+    { label: 'Podiums', get: (s) => s.podiumPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.podiums, s.games) },
+    { label: 'Place moyenne', get: (s) => s.avgRank, fmt: 'num', dir: -1 },
+    { label: 'Score final moyen', get: (s) => s.avgFinal, fmt: 'num', dir: 1 },
+    { label: 'Meilleur score', get: (s) => s.best, fmt: 'num', dir: 1 },
+  ]],
+  ['Quand il prend', [
+    { label: 'Prises sur les donnes', get: (s) => s.takeRate, fmt: 'pct', dir: 0, sub: (s) => frac(s.takes, s.handsDealt) },
+    { label: 'Prises réussies', get: (s) => s.takePct, fmt: 'pct', dir: 1, sub: (s) => frac(s.takesMade, s.takes) },
+    ...CONTRACT_KEYS.map((c) => ({
+      label: CONTRACTS[c].label, get: (s) => s.byContract[c]?.pct ?? null, fmt: 'pct', dir: 1,
+      sub: (s) => frac(s.byContract[c]?.made, s.byContract[c]?.takes),
+    })),
+    { label: 'Gain moyen (réussies)', get: (s) => s.avgGainMade, fmt: 'num', dir: 1 },
+    { label: 'Bouts en prenant', get: (s) => s.avgBouts, fmt: 'num', dir: 0 },
+  ]],
+  ['Avec et contre le preneur', [
+    { label: 'Réussite comme appelé (à 5)', get: (s) => s.calledPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.calledMade, s.called) },
+    { label: 'Chutes infligées', get: (s) => s.defensePct, fmt: 'pct', dir: 1, sub: (s) => frac(s.defensesWon, s.defenses) },
+  ]],
+  ['Exploits', [
+    { label: 'Petits au bout', get: (s) => s.pabMade, fmt: 'int', dir: 1 },
+    { label: 'Poignées', get: (s) => s.poignees, fmt: 'int', dir: 1 },
+    { label: 'Chelems', get: (s) => s.chelems, fmt: 'int', dir: 1 },
+  ]],
+];
+
+/** Bouton « Comparer des joueurs » de l'onglet Joueurs. */
+const compareButton = () => (D().players.length > 1
+  ? '<a class="btn light block" style="margin-top:12px" href="#/compare">Comparer des joueurs</a>' : '');
+
+/** Données de la comparaison : le groupe affiché, ou tous les groupes du téléphone. */
+function compareSource() {
+  if (store.listGroups().length < 2) ui.cmp.scope = 'group';
+  return ui.cmp.scope === 'all' ? cross() : D();
+}
+/** Change de portée en gardant les mêmes personnes quand elles existent des deux côtés. */
+function setCompareScope(scope) {
+  if (scope === ui.cmp.scope) return;
+  const cur = store.getState().group?.id;
+  const { people } = cross();
+  ui.cmp.sel = ui.cmp.sel.map(({ id, slot }) => {
+    const other = scope === 'all'
+      ? Object.values(people).find((x) => x.groups.some((g) => g.id === cur && g.pid === id))?.id
+      : people[id]?.groups.find((g) => g.id === cur)?.pid;
+    return other && { id: other, slot };
+  }).filter(Boolean);
+  ui.cmp.scope = scope;
+}
+
+/** Anneau des victoires : une part par joueur, gris pour les parties gagnées par d'autres. */
+function winRing({ total, shares, rest }, cols) {
+  const R = 42, C = 2 * Math.PI * R;
+  const parts = [...cols.map((c) => ({ v: shares[c.id], color: c.color })), { v: rest, color: 'var(--line)' }].filter((x) => x.v > 0);
+  const gap = parts.length > 1 ? 2.5 : 0;
+  let at = 0;
+  const arcs = parts.map((x) => {
+    const len = (x.v / total) * C;
+    const arc = `<circle cx="50" cy="50" r="${R}" fill="none" stroke="${x.color}" stroke-width="11"
+      stroke-dasharray="${Math.max(0.5, len - gap)} ${C}" stroke-dashoffset="${-(at + gap / 2)}" transform="rotate(-90 50 50)"/>`;
+    at += len;
+    return arc;
+  }).join('');
+  return `<div class="cmp-ring"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="11" opacity=".45"/>${total ? arcs : ''}</svg>
+    <div><b>${total}</b><span>partie${total > 1 ? 's' : ''}</span></div></div>`;
+}
+
+function comparePage() {
+  const tarot = ui.kind === 'tarot';
+  const src = compareSource();
+  const { scope, mode } = ui.cmp;
+  ui.cmp.sel = ui.cmp.sel.filter((x) => src.byId[x.id]);
+  const sel = [...ui.cmp.sel].sort((a, b) => a.slot - b.slot);
+  const ids = sel.map((x) => x.id);
+  const cols = sel.map(({ id, slot }) => ({ id, p: src.byId[id], color: SERIES_COLORS[slot] }));
+  const multi = store.listGroups().length > 1;
+
+  // Homonymes non reliés : on précise le groupe
+  const count = {};
+  src.players.forEach((p) => { count[p.name] = (count[p.name] || 0) + 1; });
+  const where = (p) => (scope === 'all' && count[p.name] > 1 ? ` <span class="small muted">${esc((src.people[p.id]?.groups || []).map((g) => g.name).join(', '))}</span>` : '');
+
+  const sw = (act, cur, opts, label) => `<div class="kind-switch rank-scope" role="group" aria-label="${label}" style="margin-top:8px">
+    ${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
+  let body = kindSwitch() + scoringSwitch();
+  if (multi) body += sw('cmp-scope', scope, [['group', 'Ce groupe'], ['all', 'Tous mes groupes']], 'Joueurs proposés');
+  body += `<h2>Joueurs <span class="small muted" style="font:400 14px var(--body)">${sel.length}/${COMPARE_MAX}</span></h2>
+    <div class="chips" role="group" aria-label="Joueurs à comparer">${src.players.map((p) => {
+      const on = cols.find((c) => c.id === p.id);
+      return `<button class="pchip" data-act="cmp-player" data-v="${p.id}" aria-pressed="${!!on}" style="${on ? `--k:${on.color}` : ''}">
+        ${avatar(p, 's')}${esc(p.name)}${where(p)}<span class="key"></span></button>`;
+    }).join('')}</div>`;
+  if (sel.length < 2) {
+    body += `<p class="muted" style="margin-top:16px">${sel.length ? 'Choisissez encore au moins un joueur.' : `Choisissez de 2 à ${COMPARE_MAX} joueurs.`}</p>`;
+    return shell('Comparer', body, { back: '#/players', active: 'players' });
+  }
+
+  body += `<h2>Comparaison</h2>${sw('cmp-mode', mode, [['common', 'Parties ensemble'], ['any', 'Toutes']], 'Parties comptées')}
+    <p class="small muted" style="margin:8px 0 12px">${mode === 'common'
+      ? 'Seulement les parties où tous les joueurs choisis étaient présents.'
+      : "Toutes les parties de chacun, même celles jouées sans les autres."}</p>`;
+
+  const games = gamesFor(tarot ? src.tgames : src.sgames, ids, mode);
+  const gids = new Set(games.map((g) => g.id));
+  const hands = (tarot ? src.thands : src.shands).filter((h) => gids.has(h.gameId));
+  if (!hands.length) {
+    body += `<div class="empty panel"><p class="muted" style="margin:0">${mode === 'common'
+      ? `Ces ${sel.length} joueurs n'ont pas encore joué ${tarot ? 'au tarot' : 'à la contrée'} tous ensemble. Touchez « Toutes » pour comparer leurs parties séparément.`
+      : 'Aucune donne jouée par ces joueurs.'}</p></div>`;
+    return shell('Comparer', body, { back: '#/players', active: 'players' });
+  }
+  const stats = (tarot ? computeTarotStats : computeStats)(cols.map((c) => c.p), games, hands);
+  const S = cols.map((c) => stats.get(c.id));
+
+  // Victoires
+  const evs = (tarot ? src.tevaluated.filter((e) => e.finished) : src.evaluated.filter((e) => e.winner !== null)).filter((e) => gids.has(e.game.id));
+  const ring = winShares(evs.map((e) => (tarot ? e.game.players.filter((id) => e.rank[id] === 1) : e.game.teams[e.winner])), ids);
+  const topWin = bestColumns(S.map((s) => s.winPct), 1, pct);
+  const live = games.length - evs.length;
+  const notes = [];
+  if (sel.length === 2 && evs.length) {
+    const [a, b] = cols.map((c) => esc(c.p.name));
+    if (tarot) {
+      const both = evs.filter((e) => ids.every((id) => e.game.players.includes(id)));
+      const x = ahead(both.map((e) => e.rank), ids[0], ids[1]);
+      if (both.length) notes.push(`<b>Qui finit devant l'autre :</b> ${a} ${x.a} – ${x.b} ${b}${x.tie ? ` (${x.tie} à égalité)` : ''}.`);
+    } else {
+      const x = duel(evs.map((e) => ({ teams: e.game.teams, winner: e.winner })), ids[0], ids[1]);
+      if (x.against) notes.push(`<b>L'un contre l'autre :</b> ${a} ${x.a} – ${x.b} ${b}.`);
+      if (x.together) notes.push(`<b>En équipe :</b> ${x.togetherWon} victoire${x.togetherWon > 1 ? 's' : ''} sur ${x.together}.`);
+    }
+  }
+  if (!tarot && evs.length) notes.push('Dans l\'anneau, une victoire de deux partenaires choisis est partagée entre eux.');
+  if (live) notes.push(`${live} partie${live > 1 ? 's' : ''} en cours : ${live > 1 ? 'leurs' : 'ses'} donnes comptent dans le tableau, pas encore dans les victoires.`);
+  body += `<div class="panel"><h3 class="cmp-t">Victoires</h3><div class="cmp-win">${winRing(ring, cols)}
+      <ul>${cols.map((c, i) => `<li class="${topWin[i] ? 'top' : ''}"><i style="background:${c.color}"></i><span>${esc(c.p.name)}</span><b>${S[i].wins}</b><em>${pct(S[i].winPct)}</em></li>`).join('')}
+      ${ring.rest ? `<li class="rest"><i style="background:var(--line)"></i><span>${tarot ? 'Autres' : 'Aucun d\'eux'}</span><b>${ring.rest}</b><em></em></li>` : ''}</ul></div>
+    ${notes.map((n) => `<p class="small muted" style="margin:10px 0 0">${n}</p>`).join('')}</div>`;
+
+  // Tableau
+  const row = (r) => {
+    const vals = S.map(r.get);
+    const fmt = (v) => fmtRank(v, r.fmt);
+    const best = bestColumns(vals, r.dir, fmt);
+    return `<tr><th scope="row">${esc(r.label)}</th>${vals.map((v, i) => {
+      const sub = r.sub && v != null ? r.sub(S[i]) : '';
+      return `<td class="${best[i] ? 'best' : ''}" style="--k:${cols[i].color}">${fmt(v)}${sub ? `<small>${sub}</small>` : ''}</td>`;
+    }).join('')}</tr>`;
+  };
+  body += `<div class="panel cmp-wrap"><table class="cmp n${sel.length}">
+    <thead><tr><td></td>${cols.map((c) => `<th scope="col" style="--k:${c.color}">${avatar(c.p)}<span>${esc(c.p.name)}</span></th>`).join('')}</tr></thead>
+    ${(tarot ? COMPARE_ROWS_T : COMPARE_ROWS_C).map(([title, rows]) => {
+      // Une ligne sans aucune valeur (jamais de contre, jamais appelé…) n'apporte rien
+      const shown = rows.filter((r) => S.some((s) => r.get(s) != null));
+      return shown.length ? `<tbody><tr class="sec"><th colspan="${sel.length + 1}" scope="colgroup">${title}</th></tr>${shown.map(row).join('')}</tbody>` : '';
+    }).join('')}
+  </table></div>
+  <p class="small muted" style="margin-top:10px">Le meilleur de chaque ligne est surligné. ${tarot ? 'Prises et bouts décrivent' : "Prises, annonce moyenne et avance décrivent"} une façon de jouer : pas de meilleur.</p>`;
+  return shell('Comparer', body, { back: '#/players', active: 'players' });
+}
+
 function playersPage() {
   const d = D();
   let body = kindSwitch() + scoringSwitch();
@@ -975,6 +1171,7 @@ function playersPage() {
   if (!d.players.length) {
     body += '<p class="muted">Aucun joueur pour l\'instant.</p>';
   } else {
+    body += compareButton();
     const rk = rankingBlock(false);
     body += rk.html;
     body += otherPlayersBlock(d, rk.rankedIds, (p) => {
@@ -1113,6 +1310,7 @@ function profileActions(p, opts) {
   }
   if (opts.game) return '';   // fiche d'une partie : on reste léger (Modifier/Relier sont dans la carrière)
   let html = `<button ${btn} data-act="edit-player" data-id="${p.id}">Modifier</button>`;
+  if (D().players.length > 1) html += ` <button ${btn} data-act="cmp-from" data-id="${p.id}">Comparer</button>`;
   // Supprimer : si une partie l'en empêche, l'app dit laquelle
   html += ` <button class="btn danger" style="margin-top:10px;min-height:38px;padding:8px 14px" data-act="delete-player" data-id="${p.id}">Supprimer</button>`;
   const linked = linkedProfiles(p.personId);
@@ -2804,6 +3002,7 @@ function tarotPlayersPage() {
   if (imp) body += `<div style="margin-top:12px">${imp}</div>`;
   if (!d.players.length) body += '<p class="muted">Aucun joueur pour l\'instant.</p>';
   else {
+    body += compareButton();
     const rk = rankingBlock(true);
     body += rk.html;
     body += otherPlayersBlock(d, rk.rankedIds, (p) => {
@@ -3333,6 +3532,20 @@ async function handle(act, el, id) {
       ui.chartSel = null;
       go('#/');
       return toast(`Groupe « ${name} » créé`);
+    }
+    case 'cmp-from': ui.cmp = { ...ui.cmp, scope: 'group', sel: [{ id, slot: 0 }] }; return go('#/compare');
+    case 'cmp-scope': setCompareScope(el.dataset.v); return render();
+    case 'cmp-mode': ui.cmp.mode = el.dataset.v; return render();
+    case 'cmp-player': {
+      const pid = el.dataset.v;
+      const at = ui.cmp.sel.findIndex((x) => x.id === pid);
+      if (at >= 0) ui.cmp.sel.splice(at, 1);
+      else {
+        if (ui.cmp.sel.length >= COMPARE_MAX) return toast(`${COMPARE_MAX} joueurs au maximum : retirez-en un d'abord`);
+        const used = new Set(ui.cmp.sel.map((x) => x.slot));
+        ui.cmp.sel.push({ id: pid, slot: [0, 1, 2, 3].find((k) => !used.has(k)) });
+      }
+      return render();
     }
     case 'chart-stat': ui.chartStat = el.dataset.v; return render();
     case 'chart-player': {

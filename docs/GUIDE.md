@@ -114,6 +114,12 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 
 Le menu « Toutes / 3 / 5 / 10 parties min. » écarte les joueurs qui ont trop peu joué pour qu'un pourcentage veuille dire quelque chose. Sous chaque nom, l'échantillon est rappelé (« sur 12 prises »). Pour « Points manquants » et « Place moyenne », le plus petit est le meilleur. Les ex aequo partagent le même rang. Les joueurs sans valeur pour la statistique choisie restent accessibles dessous (« Autres joueurs du groupe »). Les choix sont mémorisés sur le téléphone.
 
+**Comparer des joueurs** : bouton en haut de l'onglet Joueurs, ou « Comparer » sur un profil. Choisissez de 2 à 4 joueurs, du groupe ou de tous les groupes du téléphone.
+- **Parties ensemble** (par défaut) : seulement les parties où tous les joueurs choisis étaient présents. **Toutes** : toutes les parties de chacun, utile s'ils n'ont jamais joué tous ensemble.
+- **Anneau des victoires** : chaque partie terminée vaut une part. À la contrée, si deux partenaires choisis gagnent ensemble, la part est partagée entre eux ; le gris correspond aux parties qu'aucun d'eux n'a gagnées. Exemple : 5 parties, Camille en gagne 3, Hugo 2, dont une ensemble → parts de 2,5, 1,5 et 1 en gris.
+- **À deux joueurs** : bilan l'un contre l'autre et bilan en équipe (au tarot : qui finit devant l'autre).
+- **Tableau** : le meilleur de chaque ligne est surligné dans sa couleur, ex aequo compris. Rien n'est surligné si tout le monde est à égalité, ni pour les lignes qui décrivent une façon de jouer (prises sur les donnes, annonce moyenne, avance sur l'annonce, bouts en prenant).
+
 **Comparer les façons de compter** : dès qu'une partie a été jouée en points annonce, les écrans Joueurs, profils et Graphes affichent un filtre **Tous · Classique · Pts annonce**. Les stats ne portent alors que sur les parties de la façon de compter choisie, pour voir si un joueur s'en sort mieux dans l'une ou l'autre. Le choix est mémorisé sur le téléphone.
 
 Exports CSV (ouvrables dans Excel) : **Réglages → App → Exporter**.
