@@ -72,7 +72,7 @@ Plusieurs règles sont réglables dans **Réglages → Règles** :
 
 Chaque partie garde les règles en vigueur au moment de son lancement.
 
-### Mode « points annonce »
+### Mode « points annoncés »
 
 Une autre façon de compter, au choix **pour chaque partie** (« Façon de compter » à la création) ou **par défaut pour le groupe** (Réglages → Règles). On ne marque que l'annonce :
 
@@ -112,15 +112,15 @@ Sur une partie en cours, le cadre **Fin de partie** affiche le comptage utilisé
 - **Ce groupe** ;
 - **Tous mes groupes** : tous les joueurs des groupes enregistrés sur ce téléphone, mélangés. Les fiches reliées d'un groupe à l'autre comptent pour un seul joueur, avec les noms des groupes sous son nom.
 
-Le menu « Toutes / 3 / 5 / 10 parties min. » écarte les joueurs qui ont trop peu joué pour qu'un pourcentage veuille dire quelque chose. Sous chaque nom, l'échantillon est rappelé (« sur 12 prises »). Pour « Points manquants » et « Place moyenne », le plus petit est le meilleur. Les ex aequo partagent le même rang. Les joueurs sans valeur pour la statistique choisie restent accessibles dessous (« Autres joueurs du groupe »). Les choix sont mémorisés sur le téléphone.
+Le menu « Toutes / 3 / 5 / 10 parties min. » écarte les joueurs qui ont trop peu joué pour qu'un pourcentage veuille dire quelque chose. Sous chaque nom, l'échantillon est rappelé (« sur 12 prises »). Pour « Avance sur l'annonce », « Points manquants » et « Place moyenne », le plus petit est le meilleur. Les ex aequo partagent le même rang. Les joueurs sans valeur pour la statistique choisie restent accessibles dessous (« Autres joueurs du groupe »). Les choix sont mémorisés sur le téléphone.
 
 **Comparer des joueurs** : bouton en haut de l'onglet Joueurs, ou « Comparer » sur un profil. Choisissez de 2 à 12 joueurs, du groupe ou de tous les groupes du téléphone (« Tous » les prend d'un coup, « Effacer » repart de zéro). À partir de 5, le tableau se fait glisser vers la gauche ; les noms des lignes restent visibles.
 - **Parties ensemble** (par défaut) : seulement les parties où tous les joueurs choisis étaient présents. **Toutes** : toutes les parties de chacun, utile s'ils n'ont jamais joué tous ensemble.
-- **Anneau du % de victoires** : chaque part est proportionnelle au % de victoires du joueur, pas à son nombre de victoires, pour ne pas avantager celui qui a joué plus de parties. Exemple : 50 %, 58 %, 61 % et 42 % (total 211) → parts de 24 %, 27 %, 29 % et 20 % de l'anneau. À côté : victoires sur parties jouées, puis le %, du meilleur au moins bon.
+- **% de victoires** : en « Parties ensemble », un anneau ; en « Toutes », seulement les pourcentages. Dans l'anneau, chaque part est proportionnelle au % de victoires du joueur, pas à son nombre de victoires, pour ne pas avantager celui qui a joué plus de parties. Exemple : 50 %, 58 %, 61 % et 42 % (total 211) → parts de 24 %, 27 %, 29 % et 20 % de l'anneau. À côté : victoires sur parties jouées, puis le %, du meilleur au moins bon.
 - **À deux joueurs** : bilan l'un contre l'autre et bilan en équipe (au tarot : qui finit devant l'autre).
-- **Tableau** : le meilleur de chaque ligne est surligné dans sa couleur, ex aequo compris. Rien n'est surligné si tout le monde est à égalité, ni pour les lignes qui décrivent une façon de jouer (prises sur les donnes, annonce moyenne, avance sur l'annonce, bouts en prenant).
+- **Tableau** : le meilleur de chaque ligne est surligné dans sa couleur, ex aequo compris. Rien n'est surligné si tout le monde est à égalité, ni pour les lignes qui décrivent une façon de jouer (prises sur les donnes, annonce moyenne, bouts en prenant). Pour l'avance sur l'annonce, c'est le plus petit écart qui est surligné : celui qui annonce au plus juste.
 
-**Comparer les façons de compter** : dès qu'une partie a été jouée en points annonce, les écrans Joueurs, profils et Graphes affichent un filtre **Tous · Classique · Pts annonce**. Les stats ne portent alors que sur les parties de la façon de compter choisie, pour voir si un joueur s'en sort mieux dans l'une ou l'autre. Le choix est mémorisé sur le téléphone.
+**Comparer les façons de compter** : dès qu'une partie a été jouée en points annoncés, un filtre **Tous · Points faits · Points annoncés** apparaît, dans le menu sur le côté (ou en haut des écrans Joueurs, profils et Graphes avec la barre en bas). « Points faits » = annonce + points de cartes. Les stats ne portent alors que sur les parties de la façon de compter choisie, pour voir si un joueur s'en sort mieux dans l'une ou l'autre. Le choix est mémorisé sur le téléphone.
 
 Exports CSV (ouvrables dans Excel) : **Réglages → App → Exporter**.
 
@@ -207,7 +207,14 @@ Le logo s'affiche à l'ouverture de l'app (écran d'accueil animé, puis en haut
 
 Les icônes de l'écran d'accueil du téléphone sont dans `icons/` (192, 512 et 180 pixels pour l'iPhone).
 
-### Thèmes (Réglages → Thèmes)
+### Navigation, police et boutons (Réglages → Apparence)
+
+- **Navigation** : **Menu sur le côté** (par défaut), ouvert par le bouton ☰ ou en glissant le doigt vers la droite, ou **Barre en bas**. Le menu regroupe le jeu (Contrée / Tarot), la façon de compter, les pages, et les Réglages en sous-catégories (Groupe, Règles, Apparence, App). Le jeu et le filtre choisis sont rappelés sous le titre de l'écran.
+- **Police et boutons** : cinq styles, **Cabaret** (celui d'origine), **Épuré**, **Doux**, **Cartes** et **Tableau de score**. Ils se combinent avec n'importe quel thème de couleurs. Pour changer celui de départ : `DEFAULT_STYLE` dans `js/app.js` ; leur détail est à la fin de `css/app.css`.
+
+Ces choix sont propres à chaque téléphone.
+
+### Couleurs (Réglages → Apparence)
 
 Un **thème** change toutes les couleurs d'un coup, avec des couleurs choisies pour aller ensemble : **Classique** (crème et vert, celui d'origine), **Tapis vert** (vert sombre et or), **Clair** (blanc et bleu), **Coloré** (violet et corail), **Pastel**, **Océan**, **Bordeaux**, **Nuit** et **Noir et or**. Chaque vignette montre un aperçu : bandeau, fond, cartes, bouton et barre du menu. Le choix est propre à chaque téléphone.
 

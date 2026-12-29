@@ -32,7 +32,7 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 - Saisie d'une donne en quelques touches : preneur, annonce (80 à 160, capot, générale), couleur, contre, surcontre, points faits, belote.
 - Le résultat s'affiche **avant** d'enregistrer : « Contrat réussi : Verts +210 · Orange +50 ».
 - Barème de la Fédération Française de Belote : donne contrée ou surcontrée, le camp qui a raison prend tout, (160 + annonce) × 2 ou × 4.
-- **Mode « points annonce »** au choix : un contrat réussi ne rapporte que son annonce (× 2 si contré) et la défense 0 ; une chute rapporte 160 à la défense (2 × l'annonce si elle avait contré) ; la belote aide l'attaque à réussir sans rapporter de points. Les stats peuvent être filtrées par façon de compter.
+- **Mode « points annoncés »** au choix : un contrat réussi ne rapporte que son annonce (× 2 si contré) et la défense 0 ; une chute rapporte 160 à la défense (2 × l'annonce si elle avait contré) ; la belote aide l'attaque à réussir sans rapporter de points. Les stats peuvent être filtrées par façon de compter.
 - Prise à deux : quand le partenaire avait aussi annoncé, la prise compte pour les deux.
 - **Couleurs d'équipe au choix** à chaque partie (bleu, rouge, vert, orange, violet, rose, jaune, turquoise, noir) ; le nom de l'équipe suit sa couleur.
 - Score à atteindre réglable, **modifiable en cours de partie**, fin de partie automatique ou **quand vous voulez** (l'équipe en tête gagne), revanche en un geste, titre de partie (« Finale de Noël »).
@@ -67,7 +67,8 @@ Elle s'installe sur iPhone et Android depuis le navigateur (« Ajouter à l'écr
 ## Personnaliser
 
 - Le **logo** affiché à l'ouverture se change en remplaçant `img/logo.jpg` (ou en indiquant une autre image dans `js/config.js`).
-- Chacun choisit **son thème** sur son téléphone (Réglages → Thèmes) : Classique, Tapis vert, Clair, Coloré, Pastel, Océan, Bordeaux, Nuit, Noir et or. Un réglage perso permet de changer une couleur précise ; le texte passe tout seul en blanc sur une couleur foncée et en noir sur une couleur claire.
+- **Menu sur le côté** ou barre en bas, et cinq styles de police et de boutons au choix (Réglages → Apparence).
+- Chacun choisit **son thème** sur son téléphone (Réglages → Apparence) : Classique, Tapis vert, Clair, Coloré, Pastel, Océan, Bordeaux, Nuit, Noir et or. Un réglage perso permet de changer une couleur précise ; le texte passe tout seul en blanc sur une couleur foncée et en noir sur une couleur claire.
 - Les **couleurs** de l'app (fond crème, accent vert) sont réunies dans `css/app.css`.
 
 Le détail est dans le [guide d'utilisation](docs/GUIDE.md#modifier-le-design).

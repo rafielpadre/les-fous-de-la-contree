@@ -18,8 +18,8 @@ import {
 import { computeTarotStats, evaluateTarot, tarotTimeline, TAROT_TIMELINE_STATS } from './tarot-stats.js';
 
 // Numéro de version affiché dans Réglages → App (pour vérifier une mise à jour)
-const APP_BUILD = 38;   // doit correspondre à 'fdc-v38' dans sw.js
-const APP_VERSION = `${APP_BUILD} — comparer jusqu'à 12 joueurs`;
+const APP_BUILD = 39;   // doit correspondre à 'fdc-v39' dans sw.js
+const APP_VERSION = `${APP_BUILD} — menu sur le côté et styles`;
 const app = document.getElementById('app');
 // Cadre fixe : #view défile (bandeau + contenu), #chrome reste en place (bouton du bas + barre d'onglets).
 // La page elle-même ne défile jamais : sur iPhone, les éléments « fixed » d'une page qui défile
@@ -125,6 +125,8 @@ function D() {
 }
 
 /** Toutes les statistiques à partir de listes de joueurs / parties / donnes. */
+/** Noms affichés des deux façons de compter (valeurs enregistrées : 'classique' et 'annonce'). */
+const SCORING_NAME = { classique: 'Points faits', annonce: 'Points annoncés' };
 const scoringOf = (g) => (g.rules?.scoring === 'annonce' ? 'annonce' : 'classique');
 function buildData(playersIn, allGames, allHands) {
   const players = [...playersIn].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -234,23 +236,34 @@ function setKind(k) {
   ui.kind = k;
   try { localStorage.setItem('fdc:kind', k); } catch { /* stockage indisponible */ }
 }
-/** Sélecteur Contrée | Tarot en haut des écrans. */
-/** Filtre des stats de la contrée par façon de compter (affiché dès qu'une partie est en points annonce). */
-function scoringSwitch() {
-  if (ui.kind !== 'contree') return '';
-  const d = D();
-  const view = ui.scoringView || 'all';
-  if (view === 'all' && !d.games.some((g) => scoringOf(g) === 'annonce')) return '';
-  const n = (m) => d.games.filter((g) => m === 'all' || scoringOf(g) === m).length;
-  const b = (v, l) => `<button data-act="scoring-view" data-v="${v}" aria-pressed="${view === v}">${l} <span class="n">${n(v)}</span></button>`;
-  return `<div class="kind-switch mode-switch" role="group" aria-label="Stats selon la façon de compter">
-    ${b('all', 'Tous')}${b('classique', 'Classique')}${b('annonce', 'Pts annonce')}</div>`;
-}
-function kindSwitch() {
+// Sélecteurs Contrée | Tarot et façon de compter : dans le menu sur le côté, ou en haut
+// des écrans quand la navigation est en bas. Avec le menu, l'écran rappelle le choix sous son titre.
+function kindButtons() {
   return `<div class="kind-switch" role="group" aria-label="Jeu">
     <button data-act="kind" data-v="contree" aria-pressed="${ui.kind === 'contree'}"><span class="suit red">♥</span> Contrée</button>
     <button data-act="kind" data-v="tarot" aria-pressed="${ui.kind === 'tarot'}"><span class="tk">21</span> Tarot</button>
   </div>`;
+}
+/** Filtre des stats de la contrée par façon de compter (affiché dès qu'une partie est en points annoncés). */
+function scoringButtons() {
+  if (ui.kind !== 'contree') return '';
+  const d = D();
+  const cur = ui.scoringView || 'all';
+  if (cur === 'all' && !d.games.some((g) => scoringOf(g) === 'annonce')) return '';
+  const n = (m) => d.games.filter((g) => m === 'all' || scoringOf(g) === m).length;
+  const b = (v, l) => `<button data-act="scoring-view" data-v="${v}" aria-pressed="${cur === v}"><span>${l} <span class="n">${n(v)}</span></span></button>`;
+  return `<div class="kind-switch mode-switch" role="group" aria-label="Stats selon la façon de compter">
+    ${b('all', 'Tous')}${b('classique', SCORING_NAME.classique)}${b('annonce', SCORING_NAME.annonce)}</div>`;
+}
+function kindSwitch() {
+  if (navMode() !== 'menu') return kindButtons();
+  ui.ctx = ui.kind === 'tarot' ? 'Tarot' : 'Contrée';
+  return '';
+}
+function scoringSwitch() {
+  if (navMode() !== 'menu') return scoringButtons();
+  if (ui.ctx && ui.kind === 'contree' && ui.scoringView !== 'all') ui.ctx += ` · ${SCORING_NAME[ui.scoringView].toLowerCase()}`;
+  return '';
 }
 
 // Couleurs des courbes (ordre fixe, validé pour le daltonisme) ; une couleur reste
@@ -301,6 +314,7 @@ function render() {
   }
   setMetaTheme(headerColor());
   ui.bindQueue = [];
+  ui.ctx = '';
   let page;
   switch (r.name) {
     case 'person': page = personPage(r.id); break;
@@ -326,6 +340,7 @@ function render() {
     const el = document.querySelector(sel);
     if (el) bindMultiLine(el, model);
   }
+  if (ui.drawer) drawDrawer();
   store.setPolling(r.name === 'game');
 }
 
@@ -339,28 +354,140 @@ function syncBadge() {
   return '<button class="sync" data-act="sync-now"><i></i>À jour</button>';
 }
 
+// ------------------------------------------------------------ navigation et style (Réglages → Apparence)
+/** Navigation : 'menu' (menu sur le côté) ou 'bar' (barre d'onglets en bas). Propre à ce téléphone. */
+const pref = (key, allowed, def) => { try { const v = localStorage.getItem(key); return allowed.includes(v) ? v : def; } catch { return def; } };
+const savePref = (key, v) => { try { localStorage.setItem(key, v); } catch { /* stockage indisponible */ } };
+/** Styles : police + forme des boutons (détail dans css/app.css, html[data-style="…"]). */
+const STYLES = {
+  cabaret: { name: 'Cabaret', desc: 'Titres larges, boutons en pilule', font: "'Anybody'", weight: 800 },
+  epure: { name: 'Épuré', desc: 'Moderne, lignes fines, sans ombre', font: "'Manrope'", weight: 600 },
+  doux: { name: 'Doux', desc: 'Lettres rondes, formes très arrondies', font: "'Nunito'", weight: 800 },
+  cartes: { name: 'Cartes', desc: 'Vieux jeu de cartes, double filet', font: "'Bodoni Moda'", weight: 800 },
+  tableau: { name: 'Tableau de score', desc: 'Capitales serrées, angles droits', font: "'Barlow Condensed'", weight: 700 },
+};
+const DEFAULT_STYLE = 'cabaret';
+const navMode = () => document.documentElement.dataset.nav;
+function applyLook() {
+  const h = document.documentElement;
+  h.dataset.nav = pref('fdc:nav', ['menu', 'bar'], 'menu');
+  h.dataset.style = pref('fdc:style', Object.keys(STYLES), DEFAULT_STYLE);
+}
+applyLook();
+
+/** Réglages → Apparence : navigation, puis police et boutons. */
+function lookBlock() {
+  const nav = navMode(), cur = document.documentElement.dataset.style;
+  return `<h2>Navigation</h2>
+    <div class="kind-switch rank-scope" role="group" aria-label="Navigation">
+      <button data-act="nav-mode" data-v="menu" aria-pressed="${nav === 'menu'}">Menu sur le côté</button>
+      <button data-act="nav-mode" data-v="bar" aria-pressed="${nav === 'bar'}">Barre en bas</button></div>
+    <h2>Police et boutons</h2>
+    <div class="style-grid">${Object.entries(STYLES).map(([k, s]) => `<button class="style-card" data-act="style-pick" data-v="${k}" aria-pressed="${cur === k}">
+      <span class="sc-t" style="font-family:${s.font};font-weight:${s.weight}${k === 'tableau' ? ';text-transform:uppercase' : ''}">${s.name}</span>
+      <span class="sc-d">${s.desc}</span></button>`).join('')}</div>`;
+}
+
+// ---------- Menu sur le côté
+const drawerRoot = document.createElement('div');
+drawerRoot.id = 'drawer';
+document.body.insertBefore(drawerRoot, document.getElementById('sheet'));
+let settingsOpen = null;   // sous-catégories de Réglages dépliées ? (null : seulement si on y est)
+
+function drawerHtml() {
+  const r = route();
+  const here = { home: 'home', game: 'home', players: 'players', player: 'players', person: 'players', gplayer: 'home' }[r.name] || r.name;
+  const link = (href, ic, label, key) => `<a href="${href}" ${here === key ? 'aria-current="page"' : ''}><span class="ic">${ic}</span>${label}</a>`;
+  const inSettings = here === 'settings';
+  const rub = inSettings ? (SETTINGS_TABS.some(([k]) => k === r.id) ? r.id : 'groupe') : '';
+  return `<div class="dr-scrim" data-act="drawer-close"></div>
+    <nav class="dr" aria-label="Menu">
+      <div class="dr-head">${logoImg('dr-logo')}<b>${esc(store.getState().group?.name || '')}</b>
+        <button class="x" data-act="drawer-close" aria-label="Fermer le menu">✕</button></div>
+      <div class="dr-body">
+        ${kindButtons()}
+        ${scoringButtons()}
+        <div class="dr-links">
+          ${link('#/', TAB_ICONS.home, 'Parties', 'home')}
+          ${link('#/players', TAB_ICONS.players, 'Joueurs', 'players')}
+          ${link('#/compare', COMPARE_ICON, 'Comparer', 'compare')}
+          ${link('#/charts', TAB_ICONS.charts, 'Graphes', 'charts')}
+          ${link('#/history', TAB_ICONS.history, 'Historique', 'history')}
+        </div>
+        <details class="dr-sub" ${settingsOpen ?? inSettings ? 'open' : ''}>
+          <summary><span class="ic">${TAB_ICONS.settings}</span>Réglages</summary>
+          ${SETTINGS_TABS.map(([k, label]) => `<a href="#/settings/${k}" ${rub === k ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+        </details>
+      </div>
+    </nav>`;
+}
+function drawDrawer() {
+  const d = drawerRoot.querySelector('details');
+  if (d) settingsOpen = d.open;
+  drawerRoot.innerHTML = drawerHtml();
+}
+function openDrawer() {
+  if (ui.drawer || navMode() !== 'menu' || !store.getState().group || ui.launch) return;
+  ui.drawer = true;
+  settingsOpen = null;
+  drawerRoot.innerHTML = drawerHtml();
+  drawerRoot.offsetWidth;   // force le départ de l'animation
+  drawerRoot.classList.add('open');
+  drawerRoot.querySelector('.x')?.focus({ preventScroll: true });
+}
+function closeDrawer() {
+  if (!ui.drawer) return;
+  ui.drawer = false;
+  drawerRoot.classList.remove('open');
+  setTimeout(() => { if (!ui.drawer) drawerRoot.innerHTML = ''; }, 240);
+}
+drawerRoot.addEventListener('click', (ev) => { if (ev.target.closest('a')) closeDrawer(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeDrawer(); });
+/** Glisser le doigt : vers la droite ouvre le menu, vers la gauche le ferme. */
+function onSwipe(el, dir, then) {
+  let from = null;
+  el.addEventListener('touchstart', (ev) => {
+    const t = ev.touches[0];
+    // pas sur ce qui se fait déjà glisser : tableau, courbes, curseurs
+    from = ev.touches.length === 1 && !ev.target.closest('.cmp-scroll, .mchart, input, select') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  }, { passive: true });
+  el.addEventListener('touchend', (ev) => {
+    if (!from) return;
+    const t = ev.changedTouches[0];
+    const dx = (t.clientX - from.x) * dir, dy = Math.abs(t.clientY - from.y);
+    if (dx > 70 && dy < dx * 0.45 && Date.now() - from.at < 700) then();
+    from = null;
+  }, { passive: true });
+}
+onSwipe(view, 1, openDrawer);
+onSwipe(drawerRoot, -1, closeDrawer);
+
 function shell(title, body, { back = null, fab = '', active = '', groupSwitch = false } = {}) {
   if (groupSwitch) {
     const n = store.listGroups().length;
     title = `<button class="gswitch" data-act="groups" aria-label="Changer de groupe">${title}<span class="chev">${n > 1 ? `▾ ${n}` : '▾'}</span></button>`;
   }
+  const menu = navMode() === 'menu';
+  const ctx = menu && ui.ctx ? `<button class="ctx" data-act="drawer-open">${ui.ctx}</button>` : '';
+  ui.ctx = '';
   const tab = (href, ic, label, key) =>
     `<a href="${href}" ${active === key ? 'aria-current="page"' : ''}><span class="ic">${ic}</span>${label}</a>`;
   return `
     <header class="topbar felt">
+      ${menu ? `<button class="back burger" data-act="drawer-open" aria-label="Ouvrir le menu">${BURGER}</button>` : ''}
       ${back ? `<a class="back" href="${back}" aria-label="Retour" style="text-decoration:none">‹</a>` : ''}
-      <h1>${title}</h1>
+      <div class="tt"><h1>${title}</h1>${ctx}</div>
       ${syncBadge()}
     </header>
     <main>${body}</main>${CHROME}
     ${fab ? `<div class="fab-wrap">${fab}</div>` : ''}
-    <nav class="tabs five" aria-label="Navigation">
+    ${menu ? '' : `<nav class="tabs five" aria-label="Navigation">
       ${tab('#/', TAB_ICONS.home, 'Parties', 'home')}
       ${tab('#/players', TAB_ICONS.players, 'Joueurs', 'players')}
       ${tab('#/charts', TAB_ICONS.charts, 'Graphes', 'charts')}
       ${tab('#/history', TAB_ICONS.history, 'Historique', 'history')}
       ${tab('#/settings', TAB_ICONS.settings, 'Réglages', 'settings')}
-    </nav>`;
+    </nav>`}`;
 }
 
 // ============================================================ ACCUEIL (sans groupe)
@@ -383,9 +510,12 @@ function showPhoto(src, name) {
 }
 
 // ------------------------------------------------------------ icônes et style du bandeau
+const svgIcon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BURGER = svgIcon('<path d="M4 7h16M4 12h16M4 17h10"/>');
+const COMPARE_ICON = svgIcon('<path d="M6 20v-8M12 20V4M18 20v-11"/>');
 const TAB_ICONS = {home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6.5" width="11" height="14" rx="2.2"/><path d="M8.5 3.5h9.3a2.2 2.2 0 0 1 2.2 2.2v12.8"/><path d="M9 11.2c0-1.3 1.6-1.7 2.2-.6.6-1.1 2.2-.7 2.2.6 0 1.4-2.2 2.6-2.2 2.6s-2.2-1.2-2.2-2.6z"/></svg>`, players: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.4 6.5-5.4s5.7 1.9 6.5 5.4"/><path d="M15.5 5.2a3.4 3.4 0 0 1 0 6.6"/><path d="M18.3 14.9c1.6.8 2.7 2.4 3.2 5.1"/></svg>`, charts: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M7.5 15l3.5-4 3 3 5.5-6.5"/></svg>`, history: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`, settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`};
 
-// ------------------------------------------------------------ couleurs de l'app (Réglages → Thèmes)
+// ------------------------------------------------------------ couleurs de l'app (Réglages → Apparence)
 // Chaque élément a une couleur au choix, mémorisée sur ce téléphone (localStorage 'fdc:theme').
 // Le texte posé dessus passe automatiquement en blanc (fond foncé) ou en noir (fond clair).
 const THEME_PARTS = {
@@ -503,7 +633,7 @@ function themePreview(t) {
     <i class="tp-t" style="background:${t.tabs}"><b style="background:${surfaceVars(t.tabs, t.accent).brand}"></b><b style="background:${inkOn(t.tabs)}"></b><b style="background:${inkOn(t.tabs)}"></b></i>
   </span>`;
 }
-/** Réglages → Thèmes : thèmes complets, puis réglage perso élément par élément. */
+/** Réglages → Apparence : thèmes complets, puis réglage perso élément par élément. */
 function appearanceBlock() {
   const t = loadTheme();
   const cur = activeThemeKey(t);
@@ -519,7 +649,7 @@ function appearanceBlock() {
           <input type="color" data-theme-free="${k}" value="${t[k]}" aria-label="Autre couleur : ${esc(part.label)}"><span aria-hidden="true">+</span></label>
       </div></div>`;
   }).join('');
-  return `<h2>Thèmes</h2>
+  return `<h2>Couleurs</h2>
     <p class="small muted" style="margin:-4px 0 10px">Un thème change toutes les couleurs d'un coup. Réglage propre à ce téléphone.</p>
     <div class="theme-grid">${cards}</div>
     <h2>Réglage perso</h2>
@@ -790,7 +920,7 @@ function gamePage(id) {
     <div class="track" aria-label="Progression vers ${target}">
       <div class="bar"><span class="b0" style="width:${Math.min(100, (100 * e.totals[0]) / target)}%"></span></div>
       <div class="bar"><span class="b1" style="width:${Math.min(100, (100 * e.totals[1]) / target)}%"></span></div>
-      <div class="legend"><button class="link legend-target" data-act="target-open" data-id="${g.id}" aria-label="Changer l'objectif de la partie">${g.rules.stoppedEarly && e.winner !== null ? `Arrêtée avant l'objectif (${target})` : `Objectif ${target}`}${g.rules.scoring === 'annonce' ? ' · points annonce' : ''} <span aria-hidden="true">✎</span></button><span>${e.hands.length} donne${e.hands.length > 1 ? 's' : ''}</span></div>
+      <div class="legend"><button class="link legend-target" data-act="target-open" data-id="${g.id}" aria-label="Changer l'objectif de la partie">${g.rules.stoppedEarly && e.winner !== null ? `Arrêtée avant l'objectif (${target})` : `Objectif ${target}`}${g.rules.scoring === 'annonce' ? ' · points annoncés' : ''} <span aria-hidden="true">✎</span></button><span>${e.hands.length} donne${e.hands.length > 1 ? 's' : ''}</span></div>
     </div>`;
 
   if (e.winner !== null) {
@@ -887,7 +1017,7 @@ const RANK_STATS_C = [
   { key: 'takeRate', label: '% de prises sur les donnes jouées', fmt: 'pct', n: (s) => [s.handsDealt, 'donne'] },
   { key: 'avgBid', label: 'Annonce moyenne', fmt: 'num', n: (s) => [s.takes, 'prise'] },
   { key: 'avgPointsMade', label: 'Points faits moyens (réussis)', fmt: 'num', n: (s) => [s.takesMade, 'contrat réussi', 'contrats réussis'] },
-  { key: 'avgMargin', label: 'Avance sur l\'annonce (réussis)', fmt: 'signed', n: (s) => [s.takesMade, 'contrat réussi', 'contrats réussis'] },
+  { key: 'avgMargin', label: 'Avance sur l\'annonce (réussis) — le moins', fmt: 'signed', asc: true, n: (s) => [s.takesMade, 'contrat réussi', 'contrats réussis'] },
   { key: 'avgMiss', label: 'Points manquants (chutés) — le moins', fmt: 'num', asc: true, n: (s) => [s.takesFailed, 'chute'] },
   { key: 'coinchePct', label: '% de contres réussis', fmt: 'pct', n: (s) => [s.coinches, 'contre'] },
   { key: 'coinchesWon', label: 'Contres réussis', fmt: 'int', n: (s) => [s.coinches, 'contre'] },
@@ -1010,7 +1140,7 @@ const COMPARE_ROWS_C = [
     { label: 'Partagées', get: (s) => s.sharedPct, fmt: 'pct', dir: 1, sub: (s) => frac(s.sharedMade, s.sharedTakes) },
     { label: 'Annonce moyenne', get: (s) => s.avgBid, fmt: 'num', dir: 0 },
     { label: 'Points faits (réussis)', get: (s) => s.avgPointsMade, fmt: 'num', dir: 1 },
-    { label: "Avance sur l'annonce", get: (s) => s.avgMargin, fmt: 'signed', dir: 0 },
+    { label: "Avance sur l'annonce", get: (s) => s.avgMargin, fmt: 'signed', dir: -1 },   // le plus proche de son annonce
     { label: 'Points manquants (chutés)', get: (s) => s.avgMiss, fmt: 'num', dir: -1 },
   ]],
   ['Contres et défense', [
@@ -1052,8 +1182,8 @@ const COMPARE_ROWS_T = [
   ]],
 ];
 
-/** Bouton « Comparer des joueurs » de l'onglet Joueurs. */
-const compareButton = () => (D().players.length > 1
+/** Bouton « Comparer des joueurs » de l'onglet Joueurs (avec le menu sur le côté, Comparer y est déjà). */
+const compareButton = () => (navMode() !== 'menu' && D().players.length > 1
   ? '<a class="btn light block" style="margin-top:12px" href="#/compare">Comparer des joueurs</a>' : '');
 
 /** Données de la comparaison : le groupe affiché, ou tous les groupes du téléphone. */
@@ -1161,11 +1291,11 @@ function comparePage() {
       if (x.together) notes.push(`<b>En équipe :</b> ${x.togetherWon} victoire${x.togetherWon > 1 ? 's' : ''} sur ${x.together}.`);
     }
   }
-  if (evs.length) notes.push('Chaque part de l\'anneau suit le % de victoires du joueur.');
+  if (evs.length && mode === 'common') notes.push('Chaque part de l\'anneau suit le % de victoires du joueur.');
   if (live) notes.push(`${live} partie${live > 1 ? 's' : ''} en cours : ${live > 1 ? 'leurs' : 'ses'} donnes comptent dans le tableau, pas encore dans les victoires.`);
   const wins = cols.map((c, i) => ({ ...c, pct: S[i].winPct, wins: S[i].wins, games: S[i].games }))
     .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.games - a.games);
-  body += `<div class="panel"><h3 class="cmp-t">% de victoires</h3><div class="cmp-win">${winRing(wins, evs.length)}
+  body += `<div class="panel"><h3 class="cmp-t">% de victoires</h3><div class="cmp-win">${mode === 'common' ? winRing(wins, evs.length) : ''}
       <ul>${wins.map((w) => `<li><i style="background:${w.color}"></i><span>${esc(w.p.name)}</span><em>${frac(w.wins, w.games)}</em><b>${pct(w.pct)}</b></li>`).join('')}</ul></div>
     ${notes.map((n) => `<p class="small muted" style="margin:10px 0 0">${n}</p>`).join('')}</div>`;
 
@@ -1187,7 +1317,7 @@ function comparePage() {
       return shown.length ? `<tbody><tr class="sec"><th colspan="${sel.length + 1}" scope="colgroup"><span>${title}</span></th></tr>${shown.map(row).join('')}</tbody>` : '';
     }).join('')}
   </table></div></div>
-  <p class="small muted" style="margin-top:10px">${sel.length > 4 ? 'Faites glisser le tableau vers la gauche pour voir tous les joueurs. ' : ''}Le meilleur de chaque ligne est surligné. ${tarot ? 'Prises et bouts décrivent' : "Prises, annonce moyenne et avance décrivent"} une façon de jouer : pas de meilleur.</p>`;
+  <p class="small muted" style="margin-top:10px">${sel.length > 4 ? 'Faites glisser le tableau vers la gauche pour voir tous les joueurs. ' : ''}Le meilleur de chaque ligne est surligné. ${tarot ? 'Prises et bouts décrivent' : "Prises et annonce moyenne décrivent"} une façon de jouer : pas de meilleur.</p>`;
   return shell('Comparer', body, { back: '#/players', active: 'players' });
 }
 
@@ -1884,8 +2014,8 @@ function historyPage() {
 }
 
 // ============================================================ GROUPE / RÉGLAGES
-const SETTINGS_TABS = [['groupe', 'Groupe'], ['regles', 'Règles'], ['themes', 'Thèmes'], ['app', 'App']];
-/** Page Réglages, en onglets : Groupe, Règles, Thèmes, App. */
+const SETTINGS_TABS = [['groupe', 'Groupe'], ['regles', 'Règles'], ['themes', 'Apparence'], ['app', 'App']];
+/** Page Réglages : Groupe, Règles, Apparence, App (onglets, ou sous-catégories du menu sur le côté). */
 function settingsPage(tabKey) {
   const tabNow = SETTINGS_TABS.some(([k]) => k === tabKey) ? tabKey : 'groupe';
   const st = store.getState();
@@ -1933,8 +2063,8 @@ function settingsPage(tabKey) {
           </select></div>
         <div class="field"><label for="rule-scoring">Façon de compter par défaut</label>
           <select class="input" id="rule-scoring" data-rule="scoring">
-            <option value="classique" ${r.scoring !== 'annonce' ? 'selected' : ''}>Classique : annonce + points de cartes</option>
-            <option value="annonce" ${r.scoring === 'annonce' ? 'selected' : ''}>Points annonce : seulement l'annonce</option>
+            <option value="classique" ${r.scoring !== 'annonce' ? 'selected' : ''}>Points faits : annonce + points de cartes</option>
+            <option value="annonce" ${r.scoring === 'annonce' ? 'selected' : ''}>Points annoncés : seulement l'annonce</option>
           </select></div>
         <div style="margin-top:8px">
         ${tg('allowSA', 'Sans atout autorisé')}
@@ -1955,7 +2085,7 @@ function settingsPage(tabKey) {
 
       <h2>Comment les points sont comptés</h2>
       ${r.scoring === 'annonce' ? `<div class="panel formula">
-        <p><b>Points annonce.</b> <code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
+        <p><b>Points annoncés.</b> <code>A</code> = annonce (80 à 160, capot = 250, générale = 500), <code>m</code> = 1, ou 2 si contré, ou 4 si surcontré,
         <code>p</code> = points de cartes faits par l'attaque (sur 162), <code>b</code> = 20 de belote de l'attaque.</p>
         <p>Le contrat est <b>réussi</b> si <code>p + b ≥ A</code> : la belote aide l'attaque à réussir, mais ne s'ajoute pas au score.</p>
         <p>Réussi : attaque = <code>m × A</code>, défense = 0.</p>
@@ -2001,7 +2131,7 @@ function settingsPage(tabKey) {
         <p class="muted">Exemple : à 4, Garde, 2 bouts, 47 points → (25 + 6) × 2 = 62 ; preneur +186, défenseurs −62.</p>
       </div>`;
   } else if (tabNow === 'themes') {
-    body += appearanceBlock();
+    body += lookBlock() + appearanceBlock();
   } else {
     body += installBlock();
     body += `<h2>Version</h2>
@@ -2017,6 +2147,7 @@ function settingsPage(tabKey) {
 
 `;
   }
+  if (navMode() === 'menu') return shell(SETTINGS_TABS.find(([k]) => k === tabNow)[1], body, { active: 'settings' });
   return shell('Réglages', nav + body, { active: 'settings' });
 }
 
@@ -2250,7 +2381,7 @@ function endOfGamePanel(g, e) {
         <button class="btn light" style="flex:none" data-act="target-open" data-id="${g.id}">Changer</button>
       </div>
       <div class="row" style="align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <div style="flex:1;min-width:0"><b>Comptage : ${g.rules.scoring === 'annonce' ? 'points annonce' : 'classique'}</b><br>
+        <div style="flex:1;min-width:0"><b>Comptage : ${SCORING_NAME[scoringOf(g)].toLowerCase()}</b><br>
           <span class="small muted">${g.rules.scoring === 'annonce' ? 'Réussi : l\'annonce. Chuté : 160 pour la défense, 2 × l\'annonce si contré.' : 'Annonce + points de cartes.'}</span></div>
         <button class="btn light" style="flex:none" data-act="scoring-toggle" data-id="${g.id}">Changer</button>
       </div>
@@ -2489,8 +2620,8 @@ function newGameSheet() {
     </div>
     <input class="input" style="margin-top:8px" inputmode="numeric" data-draft="target" placeholder="Autre score" value="${[1000, 1500, 2000, 3000].includes(dr.target) ? '' : dr.target}"></div>
     <div class="field"><span class="lab">Façon de compter</span><div class="choices c2">
-      <button class="choice" data-act="set" data-k="scoring" data-v="classique" aria-pressed="${dr.scoring !== 'annonce'}">Classique</button>
-      <button class="choice" data-act="set" data-k="scoring" data-v="annonce" aria-pressed="${dr.scoring === 'annonce'}">Points annonce</button></div>
+      <button class="choice" data-act="set" data-k="scoring" data-v="classique" aria-pressed="${dr.scoring !== 'annonce'}">${SCORING_NAME.classique}</button>
+      <button class="choice" data-act="set" data-k="scoring" data-v="annonce" aria-pressed="${dr.scoring === 'annonce'}">${SCORING_NAME.annonce}</button></div>
       <p class="small muted" style="margin:6px 0 0">${dr.scoring === 'annonce'
         ? 'Réussi : l\'attaque marque son annonce (× 2 si contré), la défense 0. Chuté : la défense marque 160, ou 2 × l\'annonce si elle avait contré. La belote aide seulement l\'attaque à réussir, sans rapporter de points.'
         : 'On marque l\'annonce + les points faits ; la défense marque ses points.'}</p></div>
@@ -3376,13 +3507,13 @@ async function handle(act, el, id) {
       const to = g.rules.scoring === 'annonce' ? 'classique' : 'annonce';
       const nb = (D().byGame.get(id) || []).length;
       if (nb && !(await ask({
-        title: to === 'annonce' ? 'Compter en points annonce ?' : 'Revenir au comptage classique ?',
+        title: `Compter en ${SCORING_NAME[to].toLowerCase()} ?`,
         message: `Les ${nb} donne${nb > 1 ? 's' : ''} déjà jouée${nb > 1 ? 's' : ''} de cette partie seront recalculée${nb > 1 ? 's' : ''}. `
           + (to === 'annonce' ? 'Un contrat réussi ne rapporte que son annonce (× 2 si contré), la défense 0 ; une chute rapporte 160 à la défense (2 × l\'annonce si elle avait contré).' : 'Chaque contrat rapporte l\'annonce + les points faits.'),
         ok: 'Recalculer',
       }))) return;
       store.patch(id, { rules: { ...g.rules, scoring: to } });
-      return afterHandChange(id, to === 'annonce' ? 'Comptage : points annonce' : 'Comptage : classique');
+      return afterHandChange(id, `Comptage : ${SCORING_NAME[to].toLowerCase()}`);
     }
     case 'rank-scope': saveRankPref('scope', el.dataset.v); return render();
     case 'scoring-view': {
@@ -3424,6 +3555,10 @@ async function handle(act, el, id) {
       return toast('Partie supprimée');
     }
     case 'game-view': ui.gameView = el.dataset.v; return render();
+    case 'drawer-open': return openDrawer();
+    case 'drawer-close': return closeDrawer();
+    case 'nav-mode': savePref('fdc:nav', el.dataset.v); applyLook(); return render();
+    case 'style-pick': savePref('fdc:style', el.dataset.v); applyLook(); return render();
     case 'kind': setKind(el.dataset.v); ui.chartSel = null; return render();
     case 'force-update': return forceUpdate();
     case 'rename-game': {
